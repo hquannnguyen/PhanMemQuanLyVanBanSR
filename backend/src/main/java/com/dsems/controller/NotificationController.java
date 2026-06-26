@@ -1,0 +1,69 @@
+package com.dsems.controller;
+
+import com.dsems.dto.ApiResponse;
+import com.dsems.dto.NotificationResponse;
+import com.dsems.entity.Notification;
+import com.dsems.entity.User;
+import com.dsems.repository.UserRepository;
+import com.dsems.service.NotificationService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1/notifications")
+public class NotificationController {
+
+    private final NotificationService notificationService;
+    private final UserRepository userRepository;
+
+    public NotificationController(NotificationService notificationService, UserRepository userRepository) {
+        this.notificationService = notificationService;
+        this.userRepository = userRepository;
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<NotificationResponse>>> getMyNotifications() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByUsername(username).orElse(null);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        List<Notification> notifications = notificationService.getNotificationsForUser(currentUser.getId());
+        List<NotificationResponse> responseList = notifications.stream()
+                .map(n -> NotificationResponse.builder()
+                        .id(n.getId())
+                        .documentId(n.getDocument().getId())
+                        .documentCode(n.getDocument().getCode())
+                        .documentTitle(n.getDocument().getTitle())
+                        .type(n.getType())
+                        .alertDay(n.getAlertDay())
+                        .message(n.getMessage())
+                        .isRead(n.isRead())
+                        .sentAt(n.getSentAt())
+                        .build())
+                .toList();
+
+        return ResponseEntity.ok(ApiResponse.success(responseList, "Lấy danh sách thông báo thành công"));
+    }
+
+    @PatchMapping("/{id}/read")
+    public ResponseEntity<ApiResponse<Void>> markAsRead(@PathVariable Long id) {
+        notificationService.markAsRead(id);
+        return ResponseEntity.ok(ApiResponse.success(null, "Đánh dấu đã đọc thông báo thành công"));
+    }
+
+    @PatchMapping("/read-all")
+    public ResponseEntity<ApiResponse<Void>> markAllAsRead() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByUsername(username).orElse(null);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+        notificationService.markAllAsRead(currentUser.getId());
+        return ResponseEntity.ok(ApiResponse.success(null, "Đánh dấu tất cả thông báo đã đọc thành công"));
+    }
+}

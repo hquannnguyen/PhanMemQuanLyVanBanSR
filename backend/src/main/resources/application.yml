@@ -1,0 +1,154 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: dsems-backend
+
+  # ── DataSource ──────────────────────────────────────────────────────────────
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:dsems_db}
+    username: ${DB_USERNAME:dsems_user}
+    password: ${DB_PASSWORD:dsems_pass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+
+  # ── JPA / Hibernate ─────────────────────────────────────────────────────────
+  jpa:
+    hibernate:
+      ddl-auto: validate          # Flyway quản lý schema, Hibernate chỉ validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        default_batch_fetch_size: 20
+
+  # ── Flyway ──────────────────────────────────────────────────────────────────
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+  # ── Mail ────────────────────────────────────────────────────────────────────
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:noreply@dsems.local}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+          connectiontimeout: 5000
+          timeout: 5000
+
+  # ── File Upload ─────────────────────────────────────────────────────────────
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 15MB
+
+# ── App Custom Config ──────────────────────────────────────────────────────────
+app:
+  jwt:
+    secret: ${JWT_SECRET:default-secret-change-in-production-min-32-chars}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}  # 24 giờ
+
+  file:
+    storage-type: ${FILE_STORAGE_TYPE:LOCAL}
+    storage-path: ${FILE_STORAGE_PATH:./uploads}
+    allowed-types:
+      - application/pdf
+      - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+      - image/jpeg
+      - image/png
+    forbidden-extensions:
+      - exe
+      - bat
+      - sh
+      - cmd
+      - msi
+      - ps1
+
+  cors:
+    allowed-origins: ${CORS_ORIGIN:http://localhost:5173,http://localhost:5174}
+
+  timezone: ${APP_TIMEZONE:Asia/Ho_Chi_Minh}
+
+  notification:
+    milestones: 30,15,7,1   # Số ngày trước expiry để gửi thông báo
+
+  mail:
+    from: ${MAIL_USERNAME:noreply@dsems.local}
+    app-url: ${APP_URL:http://localhost:80}
+
+# ── Scheduler ──────────────────────────────────────────────────────────────────
+# Job 1: cập nhật status toàn bộ document lúc 00:01
+# Job 2: kiểm tra và gửi thông báo hết hạn lúc 00:05
+# Cron format: giây phút giờ ngày tháng thứ
+scheduler:
+  update-status-cron: "0 1 0 * * ?"     # 00:01 hàng ngày
+  check-expiry-cron:  "0 */5 * * * ?"   # Mỗi 5 phút (hỗ trợ các khoảng thông báo ngắn)
+
+# ── Actuator / Health ──────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  health:
+    mail:
+      enabled: false
+
+# ── Logging ────────────────────────────────────────────────────────────────────
+logging:
+  level:
+    root: INFO
+    com.dsems: DEBUG
+    org.springframework.security: WARN
+    org.flywaydb: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# ── Springdoc / Swagger ────────────────────────────────────────────────────────
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui
+    operations-sorter: alpha
+
+---
+# ── Profile: prod ──────────────────────────────────────────────────────────────
+spring:
+  config:
+    activate:
+      on-profile: prod
+  jpa:
+    show-sql: false
+  mail:
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+logging:
+  level:
+    root: WARN
+    com.dsems: INFO
