@@ -152,11 +152,21 @@
                   {{ formatDateTime(row.uploadedAt) }}
                 </template>
               </el-table-column>
-              <el-table-column label="Thao tác" width="120" align="center">
+              <el-table-column label="Thao tác" :width="hasWritePermission ? 180 : 120" align="center">
                 <template #default="{ row }">
-                  <el-button type="primary" size="small" @click="downloadFile(row.storedName)">
-                    Tải về
-                  </el-button>
+                  <div style="display: flex; gap: 8px; justify-content: center;">
+                    <el-button type="primary" size="small" @click="downloadFile(row.storedName)">
+                      Tải về
+                    </el-button>
+                    <el-button 
+                      v-if="hasWritePermission" 
+                      type="danger" 
+                      size="small" 
+                      @click="handleDeleteFile(row)"
+                    >
+                      Xóa
+                    </el-button>
+                  </div>
                 </template>
               </el-table-column>
             </el-table>
@@ -366,7 +376,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import axios from '../api/axios'
@@ -521,6 +531,28 @@ const handleFileUpload = async (options: any) => {
 const downloadFile = (storedName: string) => {
   const downloadUrl = `/api/v1/documents/files/${storedName}/download`
   window.open(downloadUrl, '_blank')
+}
+
+// Delete file helper
+const handleDeleteFile = async (row: any) => {
+  try {
+    await ElMessageBox.confirm(
+      `Bạn có chắc chắn muốn xóa file đính kèm "${row.fileName}" này không?`,
+      'Xác nhận xóa',
+      {
+        confirmButtonText: 'Xóa',
+        cancelButtonText: 'Hủy',
+        type: 'warning',
+      }
+    )
+    await axios.delete(`/api/v1/documents/files/${row.id}`)
+    ElMessage.success('Xóa file đính kèm thành công')
+    fetchFiles()
+  } catch (err: any) {
+    if (err !== 'cancel') {
+      ElMessage.error(err.response?.data?.message || 'Không thể xóa file đính kèm')
+    }
+  }
 }
 
 // Fetch evaluations
@@ -766,6 +798,12 @@ const handleEvaluationSubmit = async () => {
 }
 
 onMounted(() => {
+  fetchDocumentDetail()
+  fetchFiles()
+  fetchEvaluations()
+})
+
+watch(docId, () => {
   fetchDocumentDetail()
   fetchFiles()
   fetchEvaluations()

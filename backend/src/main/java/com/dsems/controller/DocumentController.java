@@ -118,6 +118,14 @@ public class DocumentController {
     }
 
 
+    @DeleteMapping("/files/{fileId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @AuditAction(action = "DELETE_DOCUMENT_FILE", entityType = "DOCUMENT")
+    public ResponseEntity<ApiResponse<Void>> deleteFile(@PathVariable Long fileId) {
+        documentService.deleteDocumentFile(fileId);
+        return ResponseEntity.ok(ApiResponse.success(null, "Xoá file đính kèm thành công"));
+    }
+
     @GetMapping("/files/{storedName}/download")
     public ResponseEntity<Resource> downloadFile(@PathVariable String storedName) {
         Resource resource = fileStorageService.getFile(storedName);

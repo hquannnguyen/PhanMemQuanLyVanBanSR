@@ -21,6 +21,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
@@ -29,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@Slf4j
 public class DocumentServiceImpl implements DocumentService {
 
     private final DocumentRepository documentRepository;
@@ -277,6 +279,21 @@ public class DocumentServiceImpl implements DocumentService {
         }
         List<DocumentFile> files = documentFileRepository.findByDocumentId(id);
         return files.stream().map(this::mapToFileResponse).toList();
+    }
+
+    @Override
+    @Transactional
+    public void deleteDocumentFile(Long fileId) {
+        DocumentFile docFile = documentFileRepository.findById(fileId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy file đính kèm với ID: " + fileId));
+
+        try {
+            fileStorageService.deleteFile(docFile.getStoredName());
+        } catch (Exception e) {
+            log.error("Lỗi khi xóa file vật lý: {}", docFile.getStoredName(), e);
+        }
+
+        documentFileRepository.delete(docFile);
     }
 
     private String storagePathStr() {

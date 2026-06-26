@@ -32,6 +32,9 @@ public class SchedulerServiceImpl implements SchedulerService {
     @Value("#{'${app.notification.milestones:30,15,7,1}'.split(',')}")
     private List<Integer> milestones;
 
+    @Value("${app.mail.app-url:http://localhost:80}")
+    private String appUrl;
+
     public SchedulerServiceImpl(DocumentRepository documentRepository,
                                 DocumentService documentService,
                                 AlertConfigService alertConfigService,
@@ -141,7 +144,8 @@ public class SchedulerServiceImpl implements SchedulerService {
         if (notification != null) {
             boolean isEmailEnabled = alertConfigService.isEmailNotifyEnabled(doc);
             if (isEmailEnabled && recipient.getEmail() != null) {
-                notificationService.sendEmailNotification(recipient.getEmail(), subject, message);
+                String emailBody = message + "\n\nXem chi tiết văn bản tại: " + appUrl + "/documents/" + doc.getId();
+                notificationService.sendEmailNotification(recipient.getEmail(), subject, emailBody);
             }
         }
     }

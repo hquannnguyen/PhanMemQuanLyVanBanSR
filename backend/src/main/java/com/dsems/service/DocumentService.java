@@ -22,6 +22,7 @@ public interface DocumentService {
     
     DocumentFileResponse uploadDocumentFile(Long id, MultipartFile file);
     List<DocumentFileResponse> getDocumentFiles(Long id);
+    void deleteDocumentFile(Long fileId);
     DocumentResponse renew(Long id, com.dsems.dto.DocumentRenewRequest request);
     boolean existsByCode(String code, Long excludeId);
 }
