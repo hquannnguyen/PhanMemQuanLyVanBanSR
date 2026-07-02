@@ -8,12 +8,13 @@ import com.dsems.service.CategoryService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import com.dsems.config.EndpointConfig;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/categories")
+@RequestMapping(EndpointConfig.CATEGORIES_BASE)
 public class CategoryController {
 
     private final CategoryService categoryService;

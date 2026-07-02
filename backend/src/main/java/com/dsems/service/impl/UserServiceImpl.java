@@ -4,6 +4,7 @@ import com.dsems.dto.*;
 import com.dsems.entity.Role;
 import com.dsems.entity.User;
 import com.dsems.exception.BusinessException;
+import com.dsems.exception.ExceptionMessages;
 import com.dsems.exception.NotFoundException;
 import com.dsems.mapper.UserMapper;
 import com.dsems.repository.RoleRepository;
@@ -45,7 +46,7 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public UserResponse getUserById(Long id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng với ID: " + id));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_NOT_FOUND, id)));
         return userMapper.toResponse(user);
     }
 
@@ -53,16 +54,16 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserResponse createUser(CreateUserRequest request) {
         if (userRepository.existsByUsername(request.getUsername())) {
-            throw new BusinessException("Tên đăng nhập đã tồn tại trong hệ thống");
+            throw new BusinessException(ExceptionMessages.USER_USERNAME_EXIST);
         }
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new BusinessException("Email đã tồn tại trong hệ thống");
+            throw new BusinessException(ExceptionMessages.USER_EMAIL_EXIST);
         }
 
         Set<Role> roles = new HashSet<>();
         for (String roleName : request.getRoles()) {
             Role role = roleRepository.findByRoleName(roleName)
-                    .orElseThrow(() -> new NotFoundException("Không tìm thấy vai trò: " + roleName));
+                    .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_ROLE_NOT_FOUND, roleName)));
             roles.add(role);
         }
 
@@ -85,18 +86,18 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserResponse updateUser(Long id, UpdateUserRequest request) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng với ID: " + id));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_NOT_FOUND, id)));
 
         userRepository.findByEmail(request.getEmail()).ifPresent(existingUser -> {
             if (!existingUser.getId().equals(id)) {
-                throw new BusinessException("Email đã được sử dụng bởi tài khoản khác");
+                throw new BusinessException(ExceptionMessages.USER_EMAIL_USED);
             }
         });
 
         Set<Role> roles = new HashSet<>();
         for (String roleName : request.getRoles()) {
             Role role = roleRepository.findByRoleName(roleName)
-                    .orElseThrow(() -> new NotFoundException("Không tìm thấy vai trò: " + roleName));
+                    .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_ROLE_NOT_FOUND, roleName)));
             roles.add(role);
         }
 
@@ -113,7 +114,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserResponse toggleUserStatus(Long id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng với ID: " + id));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_NOT_FOUND, id)));
 
         user.setEnabled(!user.isEnabled());
         User updatedUser = userRepository.save(user);
@@ -124,11 +125,11 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserResponse updateProfile(String username, UserProfileRequest request) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng với tài khoản: " + username));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_USERNAME_NOT_FOUND, username)));
 
         userRepository.findByEmail(request.getEmail()).ifPresent(existingUser -> {
             if (!existingUser.getId().equals(user.getId())) {
-                throw new BusinessException("Email đã được sử dụng bởi tài khoản khác");
+                throw new BusinessException(ExceptionMessages.USER_EMAIL_USED);
             }
         });
 
@@ -144,10 +145,10 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void changePassword(String username, ChangePasswordRequest request) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng với tài khoản: " + username));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_USERNAME_NOT_FOUND, username)));
 
         if (!passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
-            throw new BusinessException("Mật khẩu hiện tại không chính xác");
+            throw new BusinessException(ExceptionMessages.USER_PASSWORD_INCORRECT);
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
@@ -159,7 +160,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserResponse resetPassword(Long id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng với ID: " + id));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_NOT_FOUND, id)));
 
         user.setPasswordHash(passwordEncoder.encode("Reset@123456"));
         user.setForceChangePassword(true);
@@ -171,7 +172,7 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public UserResponse getUserByUsername(String username) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng với tài khoản: " + username));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_USERNAME_NOT_FOUND, username)));
         return userMapper.toResponse(user);
     }
 

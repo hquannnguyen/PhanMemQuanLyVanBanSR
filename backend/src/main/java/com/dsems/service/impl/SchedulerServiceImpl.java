@@ -1,10 +1,6 @@
 package com.dsems.service.impl;
 
-import com.dsems.entity.Document;
-import com.dsems.entity.DocumentStatus;
-import com.dsems.entity.Notification;
-import com.dsems.entity.NotificationType;
-import com.dsems.entity.User;
+import com.dsems.entity.*;
 import com.dsems.repository.DocumentRepository;
 import com.dsems.service.AlertConfigService;
 import com.dsems.service.DocumentService;
@@ -17,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -28,9 +25,6 @@ public class SchedulerServiceImpl implements SchedulerService {
     private final DocumentService documentService;
     private final AlertConfigService alertConfigService;
     private final NotificationService notificationService;
-
-    @Value("#{'${app.notification.milestones:30,15,7,1}'.split(',')}")
-    private List<Integer> milestones;
 
     @Value("${app.mail.app-url:http://localhost:80}")
     private String appUrl;
@@ -61,17 +55,26 @@ public class SchedulerServiceImpl implements SchedulerService {
                 documentRepository.save(doc);
                 updatedCount++;
                 log.info("Cập nhật trạng thái văn bản code: {} từ {} sang {}", doc.getCode(), oldStatus, newStatus);
+                
+                if (newStatus == DocumentStatus.EXPIRED) {
+                    try {
+                        sendExpiredNotification(doc);
+                    } catch (Exception e) {
+                        log.error("Lỗi khi gửi thông báo hết hạn cho văn bản {}: {}", doc.getCode(), e.getMessage());
+                    }
+                }
             }
         }
         log.info("Hoàn thành Job 1: Đã cập nhật {} văn bản", updatedCount);
     }
 
     @Override
-    @Scheduled(cron = "${scheduler.check-expiry-cron:0 */5 * * * ?}")
+    @Scheduled(cron = "${scheduler.check-expiry-cron:0 0 * * * ?}")
     @Transactional
     public void checkExpiringDocuments() {
         log.info("Bắt đầu Job 2: Kiểm tra cảnh báo hết hạn văn bản");
-        List<Document> docs = documentRepository.findByIsDeletedFalse();
+        // Chỉ lấy các văn bản ACTIVE sắp hết hạn trong vòng 90 ngày để tránh full-table scan
+        List<Document> docs = documentRepository.findActiveDocumentsNeedingAlertCheck(LocalDate.now().plusDays(90));
         for (Document doc : docs) {
             try {
                 processNotificationMilestone(doc);
@@ -85,68 +88,89 @@ public class SchedulerServiceImpl implements SchedulerService {
     @Override
     @Transactional
     public void processNotificationMilestone(Document doc) {
-        if (doc.getExpirationDate() == null) {
+        if (doc.getExpirationDate() == null || doc.getStatus() != DocumentStatus.ACTIVE) {
             return;
         }
 
-        DocumentStatus status = documentService.calculateStatus(doc);
+        List<AlertMilestone> milestones = alertConfigService.getEffectiveMilestones(doc);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expiryDateTime = doc.getExpirationDate().plusDays(1).atStartOfDay();
+
+        long hoursLeft = ChronoUnit.HOURS.between(now, expiryDateTime);
         long daysLeft = ChronoUnit.DAYS.between(LocalDate.now(), doc.getExpirationDate());
 
-        NotificationType type;
-        int alertDayValue;
-        boolean isContinuous = alertConfigService.isContinuousNotifyEnabled(doc);
+        // 1. Xử lý các mốc cảnh báo (Milestones) cấu hình tĩnh động
+        for (AlertMilestone milestone : milestones) {
+            long milestoneHours = milestone.getUnit().equalsIgnoreCase("DAY") ? milestone.getValue() * 24L : milestone.getValue();
+            long tolerance = milestone.getUnit().equalsIgnoreCase("DAY") ? 24L : 2L;
 
-        if (status == DocumentStatus.EXPIRED) {
-            type = NotificationType.EXPIRED;
-            alertDayValue = 0;
-        } else if (status == DocumentStatus.EXPIRING) {
-            if (isContinuous || milestones.contains((int) daysLeft)) {
-                type = NotificationType.EXPIRING;
-                alertDayValue = (int) daysLeft;
-            } else {
-                return;
+            if (hoursLeft <= milestoneHours && hoursLeft > (milestoneHours - tolerance)) {
+                String milestoneKey = "M_" + milestone.getValue() + milestone.getUnit().substring(0, 1).toUpperCase();
+                NotificationMilestone milestoneEnum = NotificationMilestone.fromValue(milestoneKey);
+                
+                if (milestoneEnum != null) {
+                    User recipient = getRecipient(doc);
+                    if (recipient == null || !recipient.isEnabled()) {
+                        continue;
+                    }
+
+                    String subject = "[DSEMS] Cảnh báo: Văn bản/SR sắp hết hạn - " + doc.getCode();
+                    String message = "Văn bản/SR [" + doc.getCode() + "] - " + doc.getTitle() + " sắp hết hạn trong " + 
+                                     (milestone.getUnit().equalsIgnoreCase("DAY") ? milestone.getValue() + " ngày" : milestone.getValue() + " giờ") + ".";
+
+                    Notification notification = notificationService.createNotification(recipient, doc, NotificationType.EXPIRING, milestoneEnum, message);
+                    if (notification != null) {
+                        sendEmailIfEnabled(doc, recipient, notification.getId(), subject, message);
+                    }
+                }
             }
-        } else {
-            return;
         }
 
-        // Người nhận thông báo
+        // 2. Xử lý thông báo liên tục (Continuous Notification) nếu được cấu hình
+        boolean isContinuous = alertConfigService.isContinuousNotifyEnabled(doc);
+        int alertDays = alertConfigService.getEffectiveAlertDays(doc);
+        if (isContinuous && hoursLeft <= alertDays * 24L) {
+            User recipient = getRecipient(doc);
+            if (recipient != null && recipient.isEnabled() && shouldSendContinuousNotification(doc, recipient, NotificationType.EXPIRING)) {
+                String subject = "[DSEMS] Cảnh báo: Văn bản/SR sắp hết hạn - " + doc.getCode();
+                String message = "Văn bản/SR [" + doc.getCode() + "] - " + doc.getTitle() + " sắp hết hạn trong " + daysLeft + " ngày.";
+
+                Notification notification = notificationService.createNotification(recipient, doc, NotificationType.EXPIRING, null, message);
+                if (notification != null) {
+                    sendEmailIfEnabled(doc, recipient, notification.getId(), subject, message);
+                }
+            }
+        }
+    }
+
+    private User getRecipient(Document doc) {
         User recipient = doc.getResponsibleUser();
         if (recipient == null) {
             recipient = doc.getCreatedBy();
         }
+        return recipient;
+    }
 
+    private void sendEmailIfEnabled(Document doc, User recipient, Long notificationId, String subject, String message) {
+        boolean isEmailEnabled = alertConfigService.isEmailNotifyEnabled(doc);
+        if (isEmailEnabled && recipient.getEmail() != null) {
+            String emailBody = message + "\n\nXem chi tiết văn bản tại: " + appUrl + "/documents/" + doc.getId();
+            notificationService.sendEmailNotification(notificationId, recipient.getEmail(), subject, emailBody);
+        }
+    }
+
+    private void sendExpiredNotification(Document doc) {
+        User recipient = getRecipient(doc);
         if (recipient == null || !recipient.isEnabled()) {
             return;
         }
 
-        // Nếu bật thông báo liên tục, kiểm tra khoảng thời gian gửi
-        if (isContinuous) {
-            if (!shouldSendContinuousNotification(doc, recipient, type)) {
-                return;
-            }
-        }
+        String subject = "[DSEMS] Cảnh báo: Văn bản/SR đã hết hạn - " + doc.getCode();
+        String message = "Văn bản/SR [" + doc.getCode() + "] - " + doc.getTitle() + " đã hết hạn sử dụng.";
 
-        String message;
-        String subject;
-        if (type == NotificationType.EXPIRED) {
-            subject = "[DSEMS] Cảnh báo: Văn bản/SR đã hết hạn - " + doc.getCode();
-            message = "Văn bản/SR [" + doc.getCode() + "] - " + doc.getTitle() + " đã hết hạn sử dụng.";
-        } else {
-            subject = "[DSEMS] Cảnh báo: Văn bản/SR sắp hết hạn - " + doc.getCode();
-            message = "Văn bản/SR [" + doc.getCode() + "] - " + doc.getTitle() + " sắp hết hạn trong " + daysLeft + " ngày.";
-        }
-
-        // Tạo thông báo trong ứng dụng (tự động chống trùng lặp tại repo/service)
-        Notification notification = notificationService.createNotification(recipient, doc, type, alertDayValue, message);
-        
-        // Nếu thông báo mới được tạo thành công (không trùng lặp) và email được bật, tiến hành gửi email
+        Notification notification = notificationService.createNotification(recipient, doc, NotificationType.EXPIRED, NotificationMilestone.EXPIRED, message);
         if (notification != null) {
-            boolean isEmailEnabled = alertConfigService.isEmailNotifyEnabled(doc);
-            if (isEmailEnabled && recipient.getEmail() != null) {
-                String emailBody = message + "\n\nXem chi tiết văn bản tại: " + appUrl + "/documents/" + doc.getId();
-                notificationService.sendEmailNotification(recipient.getEmail(), subject, emailBody);
-            }
+            sendEmailIfEnabled(doc, recipient, notification.getId(), subject, message);
         }
     }
 
@@ -159,8 +183,8 @@ public class SchedulerServiceImpl implements SchedulerService {
 
         Notification lastNotif = lastNotifOpt.get();
         String intervalStr = alertConfigService.getEffectiveNotifyInterval(doc);
-        java.time.LocalDateTime lastSent = lastNotif.getSentAt();
-        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        LocalDateTime lastSent = lastNotif.getSentAt();
+        LocalDateTime now = LocalDateTime.now();
 
         if (intervalStr == null) {
             intervalStr = "1d";
@@ -191,7 +215,7 @@ public class SchedulerServiceImpl implements SchedulerService {
                 break;
         }
 
-        long minutesSinceLastSent = java.time.Duration.between(lastSent, now).toMinutes();
+        long minutesSinceLastSent = ChronoUnit.MINUTES.between(lastSent, now);
         return minutesSinceLastSent >= durationMinutes;
     }
 }

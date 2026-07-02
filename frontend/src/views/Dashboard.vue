@@ -13,7 +13,7 @@
             <div class="kpi-value">{{ stats.totalDocuments }}</div>
           </el-card>
         </el-col>
-        <el-col :span="5">
+        <el-col :span="4">
           <el-card class="kpi-card upcoming-card" shadow="hover">
             <div class="kpi-header">
               <span>Chưa có hiệu lực</span>
@@ -22,7 +22,7 @@
             <div class="kpi-value">{{ stats.upcomingDocuments }}</div>
           </el-card>
         </el-col>
-        <el-col :span="5">
+        <el-col :span="4">
           <el-card class="kpi-card active-card" shadow="hover">
             <div class="kpi-header">
               <span>Đang hoạt động</span>
@@ -31,7 +31,7 @@
             <div class="kpi-value">{{ stats.activeDocuments }}</div>
           </el-card>
         </el-col>
-        <el-col :span="5">
+        <el-col :span="4">
           <el-card class="kpi-card expiring-card" shadow="hover">
             <div class="kpi-header">
               <span>Sắp hết hạn</span>
@@ -40,7 +40,16 @@
             <div class="kpi-value">{{ stats.expiringDocuments }}</div>
           </el-card>
         </el-col>
-        <el-col :span="5">
+        <el-col :span="4">
+          <el-card class="kpi-card critical-card" shadow="hover">
+            <div class="kpi-header">
+              <span>Cần xử lý gấp (&lt;24h)</span>
+              <el-icon class="icon"><Timer /></el-icon>
+            </div>
+            <div class="kpi-value">{{ stats.criticalDocuments }}</div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
           <el-card class="kpi-card expired-card" shadow="hover">
             <div class="kpi-header">
               <span>Đã hết hạn</span>
@@ -93,7 +102,7 @@
         <template #header>
           <div class="table-header">
             <span>Danh sách văn bản cần lưu ý (Sắp hết hạn / Đã hết hạn)</span>
-            <el-button type="text" @click="goToDocuments">Xem tất cả</el-button>
+            <el-button link type="primary" @click="goToDocuments">Xem tất cả</el-button>
           </div>
         </template>
         <el-table :data="alertDocuments" border stripe style="width: 100%">
@@ -111,7 +120,7 @@
               {{ formatDate(row.expirationDate) }}
             </template>
           </el-table-column>
-          <el-table-column prop="responsibleUserFullName" label="Người phụ trách" width="200" />
+          <el-table-column prop="responsibleFullName" label="Người phụ trách" width="200" />
           <el-table-column label="Chi tiết" width="100" align="center">
             <template #default="{ row }">
               <el-button type="primary" size="small" @click="viewDetail(row.id)">Xem</el-button>
@@ -187,6 +196,7 @@ const stats = ref({
   expiringDocuments: 0,
   expiredDocuments: 0,
   upcomingDocuments: 0,
+  criticalDocuments: 0,
 })
 
 // Alert documents (expiring soon or expired)
@@ -317,6 +327,7 @@ const initCharts = async () => {
               { value: stats.value.upcomingDocuments, name: 'Chưa hiệu lực', itemStyle: { color: '#3b82f6' } },
               { value: stats.value.activeDocuments, name: 'Đang hoạt động', itemStyle: { color: '#10b981' } },
               { value: stats.value.expiringDocuments, name: 'Sắp hết hạn', itemStyle: { color: '#f59e0b' } },
+              { value: stats.value.criticalDocuments, name: 'Cần xử lý gấp', itemStyle: { color: '#dc2626' } },
               { value: stats.value.expiredDocuments, name: 'Đã hết hạn', itemStyle: { color: '#ef4444' } },
             ],
           },
@@ -430,6 +441,7 @@ onMounted(() => {
 .upcoming-card { border-left-color: #3b82f6; }
 .active-card { border-left-color: #10b981; }
 .expiring-card { border-left-color: #f59e0b; }
+.critical-card { border-left-color: #dc2626; }
 .expired-card { border-left-color: #ef4444; }
 
 .kpi-header {

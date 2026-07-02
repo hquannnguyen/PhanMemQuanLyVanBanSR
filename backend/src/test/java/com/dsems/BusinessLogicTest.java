@@ -205,11 +205,15 @@ public class BusinessLogicTest {
 
         DocumentResponse docRes = documentService.create(docReq);
         
-        // Trạng thái ban đầu lúc tạo: EXPIRING
-        Assertions.assertEquals(DocumentStatus.EXPIRING, docRes.getStatus());
+        // Trạng thái vật lý lúc tạo: ACTIVE
+        Assertions.assertEquals(DocumentStatus.ACTIVE, docRes.getStatus());
+        // Metadata cảnh báo động
+        Assertions.assertEquals(15, docRes.getDaysLeft());
+        Assertions.assertTrue(docRes.getIsExpiring());
 
         // 2. Chạy Scheduler kiểm tra cảnh báo
         schedulerService.checkExpiringDocuments();
         // Sẽ tạo thông báo trong hệ thống
     }
 }
+

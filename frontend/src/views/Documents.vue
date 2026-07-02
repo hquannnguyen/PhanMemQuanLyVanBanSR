@@ -3,14 +3,41 @@
     <!-- Advanced Filter Bar -->
     <el-card class="filter-card">
       <el-form :inline="true" :model="filters" class="filter-form">
-        <el-form-item label="Từ khóa">
+        <el-form-item label="Mã văn bản">
           <el-input
-            v-model="filters.searchKey"
-            placeholder="Mã hoặc tiêu đề..."
+            v-model="filters.code"
+            placeholder="Mã văn bản..."
             clearable
             @clear="handleSearch"
-            style="width: 200px"
+            style="width: 160px"
           />
+        </el-form-item>
+        
+        <el-form-item label="Tên văn bản">
+          <el-input
+            v-model="filters.title"
+            placeholder="Tên văn bản..."
+            clearable
+            @clear="handleSearch"
+            style="width: 180px"
+          />
+        </el-form-item>
+
+        <el-form-item v-if="authStore.isAdmin" label="Người phụ trách">
+          <el-select
+            v-model="filters.responsibleUserId"
+            placeholder="Tất cả"
+            clearable
+            style="width: 180px"
+            @change="handleSearch"
+          >
+            <el-option
+              v-for="user in activeUsers"
+              :key="user.id"
+              :label="user.fullName"
+              :value="user.id"
+            />
+          </el-select>
         </el-form-item>
         
         <el-form-item label="Loại văn bản">
@@ -25,6 +52,7 @@
             <el-option label="Chưa hiệu lực" value="UPCOMING" />
             <el-option label="Đang hoạt động" value="ACTIVE" />
             <el-option label="Sắp hết hạn" value="EXPIRING" />
+            <el-option label="Cần xử lý gấp" value="CRITICAL" />
             <el-option label="Đã hết hạn" value="EXPIRED" />
           </el-select>
         </el-form-item>
@@ -110,7 +138,7 @@
             {{ formatDate(row.expirationDate) }}
           </template>
         </el-table-column>
-        <el-table-column prop="responsibleUserFullName" label="Người phụ trách" width="150" show-overflow-tooltip />
+        <el-table-column prop="responsibleFullName" label="Người phụ trách" width="150" show-overflow-tooltip />
         <el-table-column label="Thao tác" width="220" fixed="right" align="center">
           <template #default="{ row }">
             <el-button size="small" type="primary" @click="handleViewDetail(row.id)">
@@ -167,6 +195,49 @@
         label-width="150px"
         label-position="right"
       >
+        <!-- Auto-fill Document File Upload (only for create mode) -->
+        <el-form-item label="Tệp đính kèm" v-if="dialogType === 'create'">
+          <el-upload
+            class="upload-autofill"
+            drag
+            action=""
+            :http-request="handleAutoFillUpload"
+            :show-file-list="true"
+            :limit="10"
+            multiple
+            :on-remove="handleRemoveUploadedFile"
+            :on-preview="handlePreviewUploadedFile"
+            ref="createUploadRef"
+          >
+            <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+            <div class="el-upload__text">
+              Kéo thả tệp vào đây hoặc <em>nhấp để tải lên</em> để tự động trích xuất thông tin
+            </div>
+            <template #tip>
+              <div class="el-upload__tip">
+                Hỗ trợ PDF, DOCX hoặc Ảnh (PNG, JPG, JPEG). Tối đa 10MB.
+              </div>
+            </template>
+          </el-upload>
+          
+          <div v-if="imagePreviewUrl" class="image-preview-container" style="margin-top: 10px; width: 100%;">
+            <p style="margin: 5px 0; font-size: 13px; color: #606266; font-weight: bold;">Xem trước ảnh đính kèm:</p>
+            <el-image
+              style="max-width: 100%; max-height: 180px; border-radius: 6px; border: 1px solid #dcdfe6;"
+              :src="imagePreviewUrl"
+              fit="contain"
+              :preview-src-list="[imagePreviewUrl]"
+            />
+          </div>
+          <div v-if="pdfPreviewUrl" class="pdf-preview-container" style="margin-top: 10px; width: 100%;">
+            <p style="margin: 5px 0; font-size: 13px; color: #606266; font-weight: bold;">Xem trước PDF đính kèm:</p>
+            <iframe
+              style="width: 100%; height: 350px; border-radius: 6px; border: 1px solid #dcdfe6;"
+              :src="pdfPreviewUrl"
+            ></iframe>
+          </div>
+        </el-form-item>
+
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="Mã văn bản" prop="code">
@@ -174,12 +245,20 @@
                 v-model="form.code"
                 placeholder="Ví dụ: DOC-001"
                 :disabled="dialogType === 'edit'"
+                :class="{ 'suggested-input': isSuggested.code }"
+                @input="isSuggested.code = false"
               />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="Loại văn bản" prop="documentType">
-              <el-select v-model="form.documentType" placeholder="Chọn loại">
+              <el-select
+                v-model="form.documentType"
+                placeholder="Chọn loại"
+                :class="{ 'suggested-input': isSuggested.documentType }"
+                @change="isSuggested.documentType = false"
+                style="width: 100%"
+              >
                 <el-option label="Văn bản (VANBAN)" value="VANBAN" />
                 <el-option label="Yêu cầu dịch vụ (SR)" value="SR" />
               </el-select>
@@ -188,7 +267,12 @@
         </el-row>
 
         <el-form-item label="Tiêu đề" prop="title">
-          <el-input v-model="form.title" placeholder="Nhập tiêu đề văn bản" />
+          <el-input
+            v-model="form.title"
+            placeholder="Nhập tiêu đề văn bản"
+            :class="{ 'suggested-input': isSuggested.title }"
+            @input="isSuggested.title = false"
+          />
         </el-form-item>
 
         <el-row :gutter="20">
@@ -224,24 +308,26 @@
 
         <el-row :gutter="20">
           <el-col :span="12">
-            <el-form-item label="Ngày hiệu lực" prop="effectiveDate">
+            <el-form-item label="Ngày hiệu lực" prop="effectiveDate" :class="{ 'suggested-input-date': isSuggested.effectiveDate }">
               <el-date-picker
                 v-model="form.effectiveDate"
                 type="date"
                 placeholder="Chọn ngày"
                 value-format="YYYY-MM-DD"
                 style="width: 100%"
+                @change="isSuggested.effectiveDate = false"
               />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="Ngày hết hạn" prop="expirationDate">
+            <el-form-item label="Ngày hết hạn" prop="expirationDate" :class="{ 'suggested-input-date': isSuggested.expirationDate }">
               <el-date-picker
                 v-model="form.expirationDate"
                 type="date"
                 placeholder="Chọn ngày"
                 value-format="YYYY-MM-DD"
                 style="width: 100%"
+                @change="isSuggested.expirationDate = false"
               />
             </el-form-item>
           </el-col>
@@ -250,17 +336,23 @@
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="Đơn vị ban hành" prop="issuingOrg">
-              <el-input v-model="form.issuingOrg" placeholder="Tên cơ quan ban hành" />
+              <el-input
+                v-model="form.issuingOrg"
+                placeholder="Tên cơ quan ban hành"
+                :class="{ 'suggested-input': isSuggested.issuingOrg }"
+                @input="isSuggested.issuingOrg = false"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="Ngày ký" prop="signDate">
+            <el-form-item label="Ngày ký" prop="signDate" :class="{ 'suggested-input-date': isSuggested.signDate }">
               <el-date-picker
                 v-model="form.signDate"
                 type="date"
                 placeholder="Chọn ngày ký"
                 value-format="YYYY-MM-DD"
                 style="width: 100%"
+                @change="isSuggested.signDate = false"
               />
             </el-form-item>
           </el-col>
@@ -269,7 +361,12 @@
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="Người ký" prop="signUser">
-              <el-input v-model="form.signUser" placeholder="Tên người ký" />
+              <el-input
+                v-model="form.signUser"
+                placeholder="Tên người ký"
+                :class="{ 'suggested-input': isSuggested.signUser }"
+                @input="isSuggested.signUser = false"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -286,7 +383,12 @@
         </el-row>
 
         <el-form-item label="Hình thức hiệu lực" prop="effectiveType">
-          <el-input v-model="form.effectiveType" placeholder="Ví dụ: Văn bản giấy, File số hóa..." />
+          <el-input
+            v-model="form.effectiveType"
+            placeholder="Ví dụ: Văn bản giấy, File số hóa..."
+            :class="{ 'suggested-input': isSuggested.effectiveType }"
+            @input="isSuggested.effectiveType = false"
+          />
         </el-form-item>
 
         <el-form-item label="Mô tả" prop="description">
@@ -295,6 +397,8 @@
             type="textarea"
             :rows="3"
             placeholder="Mô tả tóm tắt nội dung văn bản..."
+            :class="{ 'suggested-input': isSuggested.description }"
+            @input="isSuggested.description = false"
           />
         </el-form-item>
       </el-form>
@@ -304,6 +408,29 @@
           <el-button type="primary" :loading="submitLoading" @click="handleSubmit">
             Lưu
           </el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- Upload File Preview Dialog -->
+    <el-dialog
+      v-model="previewUploadDialogVisible"
+      :title="'Xem trước: ' + previewUploadFileName"
+      width="800px"
+      destroy-on-close
+      align-center
+    >
+      <div style="text-align: center;">
+        <div v-if="previewUploadFileType === 'image'" class="image-preview">
+          <el-image :src="previewUploadFileUrl" fit="contain" style="max-width: 100%; max-height: 500px; border-radius: 6px; border: 1px solid #dcdfe6;" />
+        </div>
+        <div v-else-if="previewUploadFileType === 'pdf'" class="pdf-preview">
+          <iframe :src="previewUploadFileUrl" width="100%" height="600px" style="border: 1px solid #dcdfe6; border-radius: 6px;"></iframe>
+        </div>
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="previewUploadDialogVisible = false">Đóng</el-button>
         </div>
       </template>
     </el-dialog>
@@ -346,10 +473,12 @@ const exportLoading = ref(false)
 const tableData = ref<any[]>([])
 
 const filters = reactive({
-  searchKey: '',
+  code: '',
+  title: '',
   documentType: '',
   status: '',
   categoryId: null as number | null,
+  responsibleUserId: null as number | null,
 })
 
 const pagination = reactive({
@@ -380,6 +509,178 @@ const form = reactive({
   effectiveType: '',
   alertDays: null as number | null,
 })
+
+const isSuggested = reactive({
+  code: false,
+  title: false,
+  signDate: false,
+  effectiveDate: false,
+  expirationDate: false,
+  issuingOrg: false,
+  signUser: false,
+  effectiveType: false,
+  description: false,
+  documentType: false,
+})
+
+const imagePreviewUrl = ref('')
+const pdfPreviewUrl = ref('')
+const uploadedFilesList = ref<any[]>([])
+const createUploadRef = ref<any>(null)
+
+// Preview variables for uploading files list
+const previewUploadDialogVisible = ref(false)
+const previewUploadFileUrl = ref('')
+const previewUploadFileType = ref('')
+const previewUploadFileName = ref('')
+
+const handlePreviewUploadedFile = (file: any) => {
+  const rawFile = file.raw || file
+  if (!rawFile) return
+
+  previewUploadFileName.value = rawFile.name || file.name
+  if (rawFile.type.startsWith('image/')) {
+    previewUploadFileType.value = 'image'
+    previewUploadFileUrl.value = URL.createObjectURL(rawFile)
+    previewUploadDialogVisible.value = true
+  } else if (rawFile.type === 'application/pdf') {
+    previewUploadFileType.value = 'pdf'
+    previewUploadFileUrl.value = URL.createObjectURL(rawFile)
+    previewUploadDialogVisible.value = true
+  } else {
+    ElMessage.info('Không hỗ trợ xem trước định dạng này.')
+  }
+}
+
+const handleAutoFillUpload = async (options: any) => {
+  const file = options.file
+  const isLt10M = file.size / 1024 / 1024 < 10
+  if (!isLt10M) {
+    ElMessage.error(`Dung lượng tệp ${file.name} không được vượt quá 10MB!`)
+    return
+  }
+
+  if (file.type.startsWith('image/')) {
+    imagePreviewUrl.value = URL.createObjectURL(file)
+    pdfPreviewUrl.value = ''
+  } else if (file.type === 'application/pdf') {
+    pdfPreviewUrl.value = URL.createObjectURL(file)
+    imagePreviewUrl.value = ''
+  }
+
+  const formData = new FormData()
+  formData.append('file', file)
+
+  try {
+    const res = await axios.post('/api/v1/documents/suggest', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    })
+
+    const data = res.data.data
+    uploadedFilesList.value.push({
+      fileName: data.fileName,
+      storedName: data.storedName,
+      fileSize: data.fileSize,
+      mimeType: data.mimeType,
+      uid: file.uid
+    })
+
+    // Code suggestion: prioritize code from text over code from filename
+    if (data.suggestedCodeFromText) {
+      form.code = data.suggestedCodeFromText
+      isSuggested.code = true
+    } else if (data.code) {
+      form.code = data.code
+      isSuggested.code = true
+    }
+
+    if (data.title) {
+      form.title = data.title
+      isSuggested.title = true
+    }
+
+    // Sign/Issued Date suggestion: prioritize sign date from text
+    if (data.suggestedSignDate) {
+      form.signDate = data.suggestedSignDate
+      isSuggested.signDate = true
+    } else if (data.issuedDate) {
+      form.signDate = data.issuedDate
+      isSuggested.signDate = true
+    }
+
+    if (data.effectiveDate) {
+      form.effectiveDate = data.effectiveDate
+      isSuggested.effectiveDate = true
+    } else if (data.suggestedSignDate) {
+      form.effectiveDate = data.suggestedSignDate
+      isSuggested.effectiveDate = true
+    }
+
+    // Expiry Date suggestion: prioritize expiry date from text
+    if (data.suggestedExpiryDate) {
+      form.expirationDate = data.suggestedExpiryDate
+      isSuggested.expirationDate = true
+    } else if (data.expirationDate) {
+      form.expirationDate = data.expirationDate
+      isSuggested.expirationDate = true
+    }
+
+    // Issuing Org suggestion: prioritize issuing org from text
+    if (data.suggestedIssuingOrg) {
+      form.issuingOrg = data.suggestedIssuingOrg
+      isSuggested.issuingOrg = true
+    } else if (data.issuingOrg) {
+      form.issuingOrg = data.issuingOrg
+      isSuggested.issuingOrg = true
+    }
+
+    if (data.signUser) {
+      form.signUser = data.signUser
+      isSuggested.signUser = true
+    }
+    if (data.effectiveType) {
+      form.effectiveType = data.effectiveType
+      isSuggested.effectiveType = true
+    }
+    if (data.notes) {
+      form.description = data.notes
+      isSuggested.description = true
+    }
+    if (data.documentType) {
+      form.documentType = data.documentType
+      isSuggested.documentType = true
+    }
+
+    ElMessage.success(`Tải lên và trích xuất gợi ý cho tệp ${file.name} thành công!`)
+  } catch (err: any) {
+    ElMessage.error(err.response?.data?.message || 'Trích xuất metadata thất bại')
+    console.error(err)
+  }
+}
+
+const handleRemoveUploadedFile = (file: any) => {
+  uploadedFilesList.value = uploadedFilesList.value.filter(
+    f => f.uid !== file.uid && f.fileName !== file.name
+  )
+  
+  if (uploadedFilesList.value.length === 0) {
+    imagePreviewUrl.value = ''
+    pdfPreviewUrl.value = ''
+    isSuggested.code = false
+    isSuggested.title = false
+    isSuggested.signDate = false
+    isSuggested.effectiveDate = false
+    isSuggested.expirationDate = false
+    isSuggested.issuingOrg = false
+    isSuggested.signUser = false
+    isSuggested.effectiveType = false
+    isSuggested.description = false
+    isSuggested.documentType = false
+  }
+}
+
 
 // BR-02 Date validation
 const validateDates = (_rule: any, _value: any, callback: any) => {
@@ -453,6 +754,7 @@ const getStatusLabel = (status: string) => {
     case 'UPCOMING': return 'Chưa hiệu lực'
     case 'ACTIVE': return 'Đang hoạt động'
     case 'EXPIRING': return 'Sắp hết hạn'
+    case 'CRITICAL': return 'Cần xử lý gấp'
     case 'EXPIRED': return 'Đã hết hạn'
     default: return status
   }
@@ -463,6 +765,7 @@ const getStatusClass = (status: string) => {
     case 'UPCOMING': return 'status-upcoming'
     case 'ACTIVE': return 'status-active'
     case 'EXPIRING': return 'status-expiring'
+    case 'CRITICAL': return 'status-critical'
     case 'EXPIRED': return 'status-expired'
     default: return ''
   }
@@ -502,10 +805,12 @@ const fetchDocuments = async () => {
       size: pagination.size,
     }
 
-    if (filters.searchKey) params.searchKey = filters.searchKey
+    if (filters.code) params.code = filters.code
+    if (filters.title) params.title = filters.title
     if (filters.documentType) params.documentType = filters.documentType
     if (filters.status) params.status = filters.status
     if (filters.categoryId) params.categoryId = filters.categoryId
+    if (filters.responsibleUserId) params.responsibleUserId = filters.responsibleUserId
 
     const res = await axios.get('/api/v1/documents', { params })
     const pageData = res.data.data
@@ -525,10 +830,12 @@ const handleSearch = () => {
 }
 
 const handleReset = () => {
-  filters.searchKey = ''
+  filters.code = ''
+  filters.title = ''
   filters.documentType = ''
   filters.status = ''
   filters.categoryId = null
+  filters.responsibleUserId = null
   pagination.page = 1
   fetchDocuments()
 }
@@ -567,6 +874,23 @@ const openCreateDialog = () => {
   form.effectiveType = ''
   form.alertDays = null
   
+  uploadedFilesList.value = []
+  imagePreviewUrl.value = ''
+  pdfPreviewUrl.value = ''
+  isSuggested.code = false
+  isSuggested.title = false
+  isSuggested.signDate = false
+  isSuggested.effectiveDate = false
+  isSuggested.expirationDate = false
+  isSuggested.issuingOrg = false
+  isSuggested.signUser = false
+  isSuggested.effectiveType = false
+  isSuggested.description = false
+  isSuggested.documentType = false
+  if (createUploadRef.value) {
+    createUploadRef.value.clearFiles()
+  }
+  
   dialogVisible.value = true
 }
 
@@ -576,13 +900,13 @@ const openEditDialog = (row: any) => {
   form.code = row.code
   form.title = row.title
   form.documentType = row.documentType
-  form.description = row.description
+  form.description = row.notes
   form.effectiveDate = row.effectiveDate
   form.expirationDate = row.expirationDate
   form.categoryId = row.categoryId
   form.responsibleUserId = row.responsibleUserId
   form.issuingOrg = row.issuingOrg
-  form.signDate = row.signDate
+  form.signDate = row.issuedDate
   form.signUser = row.signUser
   form.effectiveType = row.effectiveType
   form.alertDays = row.alertDays
@@ -596,18 +920,42 @@ const handleSubmit = async () => {
     if (valid) {
       submitLoading.value = true
       try {
+        const payload = {
+          code: form.code,
+          title: form.title,
+          documentType: form.documentType,
+          notes: form.description,
+          effectiveDate: form.effectiveDate,
+          expirationDate: form.expirationDate,
+          categoryId: form.categoryId,
+          responsibleUserId: form.responsibleUserId,
+          issuingOrg: form.issuingOrg,
+          issuedDate: form.signDate,
+          alertDays: form.alertDays,
+          
+          attachmentFileName: uploadedFilesList.value[0]?.fileName || null,
+          attachmentStoredName: uploadedFilesList.value[0]?.storedName || null,
+          attachmentFileSize: uploadedFilesList.value[0]?.fileSize || null,
+          attachmentMimeType: uploadedFilesList.value[0]?.mimeType || null,
+          attachments: uploadedFilesList.value.map(file => ({
+            fileName: file.fileName,
+            storedName: file.storedName,
+            fileSize: file.fileSize,
+            mimeType: file.mimeType,
+          })),
+        }
+
         if (dialogType.value === 'create') {
-          await axios.post('/api/v1/documents', form)
+          await axios.post('/api/v1/documents', payload)
           ElMessage.success('Tạo văn bản thành công')
         } else {
-          await axios.put(`/api/v1/documents/${form.id}`, form)
+          await axios.put(`/api/v1/documents/${form.id}`, payload)
           ElMessage.success('Cập nhật văn bản thành công')
         }
         dialogVisible.value = false
         fetchDocuments()
       } catch (err: any) {
         console.error(err)
-        // Handle BR-01 code unique violation (Unprocessable Entity 422)
         const errMsg = err.response?.data?.message || 'Có lỗi xảy ra khi lưu văn bản'
         ElMessage.error(errMsg)
       } finally {
@@ -631,10 +979,12 @@ const handleExport = async () => {
   exportLoading.value = true
   try {
     const params: any = {}
-    if (filters.searchKey) params.searchKey = filters.searchKey
+    if (filters.code) params.code = filters.code
+    if (filters.title) params.title = filters.title
     if (filters.documentType) params.documentType = filters.documentType
     if (filters.status) params.status = filters.status
     if (filters.categoryId) params.categoryId = filters.categoryId
+    if (filters.responsibleUserId) params.responsibleUserId = filters.responsibleUserId
 
     const res = await axios.get('/api/v1/documents/export', {
       params,
@@ -711,5 +1061,25 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+}
+
+.suggested-input :deep(.el-input__wrapper),
+.suggested-input :deep(.el-textarea__inner),
+.suggested-input :deep(.el-select__wrapper) {
+  background-color: #fffbeb !important;
+  box-shadow: 0 0 0 1px #ffe58f inset !important;
+}
+
+.suggested-input-date :deep(.el-input__wrapper) {
+  background-color: #fffbeb !important;
+  box-shadow: 0 0 0 1px #ffe58f inset !important;
+}
+
+.upload-autofill {
+  width: 100%;
+}
+
+.upload-autofill :deep(.el-upload-dragger) {
+  padding: 20px 10px;
 }
 </style>

@@ -1,5 +1,6 @@
 package com.dsems.security;
 
+import com.dsems.config.EndpointConfig;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -43,8 +44,9 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints
-                .requestMatchers("/api/v1/auth/**").permitAll()
+                .requestMatchers(EndpointConfig.AUTH_BASE + "/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
+                .requestMatchers(EndpointConfig.DOCUMENTS_FILES_DOWNLOAD_PATTERN, EndpointConfig.DOCUMENTS_FILES_VIEW_PATTERN).permitAll()
                 
                 // Swagger & API Docs
                 .requestMatchers(

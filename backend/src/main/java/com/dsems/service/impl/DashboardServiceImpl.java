@@ -30,10 +30,27 @@ public class DashboardServiceImpl implements DashboardService {
                 .setParameter("status", DocumentStatus.ACTIVE)
                 .getSingleResult();
 
-        long expiringDocs = (long) entityManager.createQuery(
-                "SELECT COUNT(d) FROM Document d WHERE d.isDeleted = false AND d.status = :status")
-                .setParameter("status", DocumentStatus.EXPIRING)
-                .getSingleResult();
+        // 1. Critical documents: ACTIVE and expirationDate is today
+        long criticalDocs = ((Number) entityManager.createNativeQuery(
+                "SELECT COUNT(*) FROM documents d " +
+                "WHERE d.is_deleted = false " +
+                "AND d.status = 'ACTIVE' " +
+                "AND d.expiration_date = CURRENT_DATE")
+                .getSingleResult()).longValue();
+
+        // 2. Expiring documents: ACTIVE, expirationDate > today, and <= alertDays (excluding critical)
+        long expiringDocs = ((Number) entityManager.createNativeQuery(
+                "SELECT COUNT(*) FROM documents d " +
+                "LEFT JOIN alert_configs doc_cfg ON doc_cfg.document_id = d.id " +
+                "LEFT JOIN alert_configs cat_cfg ON cat_cfg.category_id = d.category_id " +
+                "CROSS JOIN alert_configs glob_cfg " +
+                "WHERE glob_cfg.config_type = 'GLOBAL' " +
+                "AND d.is_deleted = false " +
+                "AND d.status = 'ACTIVE' " +
+                "AND d.expiration_date IS NOT NULL " +
+                "AND d.expiration_date > CURRENT_DATE " +
+                "AND (d.expiration_date - CURRENT_DATE) <= COALESCE(doc_cfg.alert_days, cat_cfg.alert_days, glob_cfg.alert_days)")
+                .getSingleResult()).longValue();
 
         long expiredDocs = (long) entityManager.createQuery(
                 "SELECT COUNT(d) FROM Document d WHERE d.isDeleted = false AND d.status = :status")
@@ -53,11 +70,13 @@ public class DashboardServiceImpl implements DashboardService {
                 .totalDocuments(totalDocs)
                 .activeDocuments(activeDocs)
                 .expiringDocuments(expiringDocs)
+                .criticalDocuments(criticalDocs)
                 .expiredDocuments(expiredDocs)
                 .upcomingDocuments(upcomingDocs)
                 .totalCategories(totalCategories)
                 .build();
     }
+
 
     @Override
     public List<CategoryStatsResponse> getTopCategories() {

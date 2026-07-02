@@ -51,4 +51,9 @@ public class AlertConfig {
     @Column(name = "notify_interval", nullable = false, length = 50)
     @Builder.Default
     private String notifyInterval = "1d";
+
+    @OneToMany(mappedBy = "alertConfig", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC")
+    @Builder.Default
+    private java.util.List<AlertMilestone> milestones = new java.util.ArrayList<>();
 }

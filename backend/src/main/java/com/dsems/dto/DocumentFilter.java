@@ -7,7 +7,10 @@ import lombok.Data;
 @Data
 public class DocumentFilter {
     private String search;
+    private String code;
+    private String title;
     private Long categoryId;
-    private DocumentStatus status;
+    private String status;
     private DocumentType documentType;
+    private Long responsibleUserId;
 }

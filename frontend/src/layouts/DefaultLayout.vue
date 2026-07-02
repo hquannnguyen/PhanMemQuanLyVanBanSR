@@ -61,7 +61,7 @@
       <el-header class="layout-header">
         <div class="header-left">
           <el-button
-            type="text"
+            link
             @click="isCollapse = !isCollapse"
             class="collapse-btn"
           >
@@ -102,7 +102,7 @@
                   </div>
                 </el-dropdown-item>
                 <div class="dropdown-footer" style="padding: 8px; text-align: center; border-top: 1px solid #e2e8f0;">
-                  <el-button type="text" size="small" style="width: 100%" @click="router.push('/notifications')">
+                  <el-button link size="small" style="width: 100%" @click="router.push('/notifications')">
                     Xem tất cả thông báo
                   </el-button>
                 </div>

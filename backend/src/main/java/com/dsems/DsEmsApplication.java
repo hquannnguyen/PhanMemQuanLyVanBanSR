@@ -15,6 +15,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication
 @EnableAsync
 @EnableScheduling
+@org.springframework.cache.annotation.EnableCaching
 public class DsEmsApplication {
 
     public static void main(String[] args) {

@@ -3,6 +3,7 @@ package com.dsems.service.impl;
 import com.dsems.dto.DocumentFilter;
 import com.dsems.entity.Document;
 import com.dsems.exception.BusinessException;
+import com.dsems.exception.ExceptionMessages;
 import com.dsems.repository.DocumentRepository;
 import com.dsems.service.ExportService;
 import jakarta.persistence.criteria.Predicate;
@@ -85,7 +86,7 @@ public class ExportServiceImpl implements ExportService {
             return out.toByteArray();
 
         } catch (IOException e) {
-            throw new BusinessException("Lỗi tạo file Excel: " + e.getMessage());
+            throw new BusinessException(String.format(ExceptionMessages.EXCEL_EXPORT_ERROR, e.getMessage()));
         }
     }
 

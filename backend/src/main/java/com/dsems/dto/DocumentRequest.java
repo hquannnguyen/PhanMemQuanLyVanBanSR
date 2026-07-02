@@ -37,4 +37,23 @@ public class DocumentRequest {
     private Long categoryId;
 
     private Long responsibleUserId;
+
+    private Integer alertDays;
+
+    private String attachmentFileName;
+    private String attachmentStoredName;
+    private Long attachmentFileSize;
+    private String attachmentMimeType;
+
+    @lombok.Data
+    @lombok.NoArgsConstructor
+    @lombok.AllArgsConstructor
+    @lombok.Builder
+    public static class AttachmentDto {
+        private String fileName;
+        private String storedName;
+        private Long fileSize;
+        private String mimeType;
+    }
+    private java.util.List<AttachmentDto> attachments;
 }

@@ -1,9 +1,7 @@
 package com.dsems.service.impl;
 
-import com.dsems.entity.Document;
-import com.dsems.entity.Notification;
-import com.dsems.entity.NotificationType;
-import com.dsems.entity.User;
+import com.dsems.entity.*;
+import com.dsems.exception.ExceptionMessages;
 import com.dsems.exception.NotFoundException;
 import com.dsems.repository.NotificationRepository;
 import com.dsems.service.NotificationService;
@@ -39,21 +37,14 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional
-    public Notification createNotification(User user, Document doc, NotificationType type, Integer alertDay, String message) {
+    public Notification createNotification(User user, Document doc, NotificationType type, NotificationMilestone milestone, String message) {
         // Kiểm tra tránh trùng lặp
         boolean isContinuous = alertConfigService.isContinuousNotifyEnabled(doc);
 
-        if (!isContinuous) {
-            if (type == NotificationType.EXPIRED) {
-                if (notificationRepository.existsByDocumentIdAndUserIdAndType(doc.getId(), user.getId(), type)) {
-                    log.debug("Thông báo EXPIRED đã tồn tại cho văn bản ID: {}, user ID: {}", doc.getId(), user.getId());
-                    return null;
-                }
-            } else {
-                if (alertDay != null && notificationRepository.existsByDocumentIdAndUserIdAndAlertDay(doc.getId(), user.getId(), alertDay)) {
-                    log.debug("Thông báo đã tồn tại cho văn bản ID: {}, user ID: {}, alertDay: {}", doc.getId(), user.getId(), alertDay);
-                    return null;
-                }
+        if (!isContinuous && milestone != null) {
+            if (notificationRepository.existsByDocumentIdAndUserIdAndMilestone(doc.getId(), user.getId(), milestone)) {
+                log.debug("Thông báo milestone {} đã tồn tại cho văn bản ID: {}, user ID: {}", milestone, doc.getId(), user.getId());
+                return null;
             }
         }
 
@@ -61,9 +52,9 @@ public class NotificationServiceImpl implements NotificationService {
                 .user(user)
                 .document(doc)
                 .type(type)
-                .alertDay(isContinuous ? null : alertDay)
+                .milestone(isContinuous ? null : milestone)
                 .message(message)
-                .isRead(false)
+                .status(NotificationStatus.PENDING)
                 .sentAt(LocalDateTime.now())
                 .createdAt(LocalDateTime.now())
                 .build();
@@ -78,7 +69,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Async
-    public void sendEmailNotification(String to, String subject, String body) {
+    public void sendEmailNotification(Long notificationId, String to, String subject, String body) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setFrom(fromEmail);
@@ -86,10 +77,27 @@ public class NotificationServiceImpl implements NotificationService {
             message.setSubject(subject);
             message.setText(body);
             mailSender.send(message);
+            
+            // Cập nhật trạng thái gửi thành công
+            updateNotificationStatus(notificationId, NotificationStatus.SENT);
             log.info("Đã gửi email cảnh báo thành công tới {}", to);
         } catch (Exception e) {
+            // Cập nhật trạng thái gửi thất bại để có thể retry sau này
+            updateNotificationStatus(notificationId, NotificationStatus.FAILED);
             log.error("Lỗi khi gửi email cảnh báo tới {}: {}", to, e.getMessage());
         }
+    }
+
+    @Override
+    @Transactional
+    public void updateNotificationStatus(Long notificationId, NotificationStatus status) {
+        notificationRepository.findById(notificationId).ifPresent(n -> {
+            n.setStatus(status);
+            if (status == NotificationStatus.SENT) {
+                n.setSentAt(LocalDateTime.now());
+            }
+            notificationRepository.save(n);
+        });
     }
 
     @Override
@@ -101,8 +109,8 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
     public void markAsRead(Long notificationId) {
         Notification notification = notificationRepository.findById(notificationId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy thông báo với ID: " + notificationId));
-        notification.setRead(true);
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.NOTIFICATION_NOT_FOUND, notificationId)));
+        notification.setStatus(NotificationStatus.READ);
         notification.setReadAt(LocalDateTime.now());
         notificationRepository.save(notification);
     }
@@ -111,9 +119,9 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
     public void markAllAsRead(Long userId) {
         List<Notification> unread = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId)
-                .stream().filter(n -> !n.isRead()).toList();
+                .stream().filter(n -> n.getStatus() != NotificationStatus.READ).toList();
         for (Notification n : unread) {
-            n.setRead(true);
+            n.setStatus(NotificationStatus.READ);
             n.setReadAt(LocalDateTime.now());
         }
         notificationRepository.saveAll(unread);

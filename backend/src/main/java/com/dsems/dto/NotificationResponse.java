@@ -17,8 +17,10 @@ public class NotificationResponse {
     private String documentCode;
     private String documentTitle;
     private NotificationType type;
-    private Integer alertDay;
+    private String milestone;
     private String message;
+    private String status;
     private boolean isRead;
     private LocalDateTime sentAt;
 }
+

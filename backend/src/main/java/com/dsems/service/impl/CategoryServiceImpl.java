@@ -5,6 +5,7 @@ import com.dsems.dto.CategoryResponse;
 import com.dsems.entity.Category;
 import com.dsems.entity.User;
 import com.dsems.exception.BusinessException;
+import com.dsems.exception.ExceptionMessages;
 import com.dsems.exception.NotFoundException;
 import com.dsems.repository.CategoryRepository;
 import com.dsems.repository.DocumentRepository;
@@ -53,14 +54,14 @@ public class CategoryServiceImpl implements CategoryService {
         Category parent = null;
         if (request.getParentId() != null) {
             parent = categoryRepository.findById(request.getParentId())
-                    .orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục cha với ID: " + request.getParentId()));
+                    .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.CATEGORY_PARENT_NOT_FOUND, request.getParentId())));
             if (parent.isDeleted()) {
-                throw new BusinessException("Danh mục cha đã bị xoá");
+                throw new BusinessException(ExceptionMessages.CATEGORY_PARENT_DELETED);
             }
         }
 
         if (categoryRepository.existsByNameAndParentIdAndIsDeletedFalse(request.getName(), request.getParentId())) {
-            throw new BusinessException("Tên danh mục đã tồn tại trong cùng danh mục cha");
+            throw new BusinessException(ExceptionMessages.CATEGORY_NAME_EXIST);
         }
 
         Category category = Category.builder()
@@ -78,20 +79,20 @@ public class CategoryServiceImpl implements CategoryService {
     @Transactional
     public CategoryResponse update(Long id, CategoryRequest request) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục với ID: " + id));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.CATEGORY_NOT_FOUND, id)));
         if (category.isDeleted()) {
-            throw new BusinessException("Danh mục đã bị xoá");
+            throw new BusinessException(ExceptionMessages.CATEGORY_DELETED);
         }
 
         Category parent = null;
         if (request.getParentId() != null) {
             if (request.getParentId().equals(id)) {
-                throw new BusinessException("Danh mục cha không thể là chính nó");
+                throw new BusinessException(ExceptionMessages.CATEGORY_PARENT_SELF);
             }
             parent = categoryRepository.findById(request.getParentId())
-                    .orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục cha với ID: " + request.getParentId()));
+                    .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.CATEGORY_PARENT_NOT_FOUND, request.getParentId())));
             if (parent.isDeleted()) {
-                throw new BusinessException("Danh mục cha đã bị xoá");
+                throw new BusinessException(ExceptionMessages.CATEGORY_PARENT_DELETED);
             }
         }
 
@@ -99,7 +100,7 @@ public class CategoryServiceImpl implements CategoryService {
             (category.getParent() != null && !category.getParent().getId().equals(request.getParentId())) ||
             (category.getParent() == null && request.getParentId() != null)) {
             if (categoryRepository.existsByNameAndParentIdAndIsDeletedFalse(request.getName(), request.getParentId())) {
-                throw new BusinessException("Tên danh mục đã tồn tại trong cùng danh mục cha");
+                throw new BusinessException(ExceptionMessages.CATEGORY_NAME_EXIST);
             }
         }
 
@@ -115,7 +116,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Transactional
     public void softDelete(Long id) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục với ID: " + id));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.CATEGORY_NOT_FOUND, id)));
         if (category.isDeleted()) {
             return;
         }
@@ -123,12 +124,12 @@ public class CategoryServiceImpl implements CategoryService {
         // BR-03: không có con active
         List<Category> children = categoryRepository.findChildren(id);
         if (!children.isEmpty()) {
-            throw new BusinessException("Không thể xoá danh mục vì có danh mục con đang hoạt động");
+            throw new BusinessException(ExceptionMessages.CATEGORY_DELETE_HAS_CHILDREN);
         }
 
         long activeDocsCount = documentRepository.countByCategoryIdAndIsDeletedFalse(id);
         if (activeDocsCount > 0) {
-            throw new BusinessException("Không thể xoá danh mục vì có văn bản đang hoạt động thuộc danh mục này");
+            throw new BusinessException(ExceptionMessages.CATEGORY_DELETE_HAS_DOCUMENTS);
         }
 
         String username = SecurityContextHolder.getContext().getAuthentication().getName();

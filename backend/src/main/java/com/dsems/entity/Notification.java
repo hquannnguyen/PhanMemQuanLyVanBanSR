@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "notifications", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"document_id", "user_id", "alert_day"})
+    @UniqueConstraint(columnNames = {"document_id", "user_id", "milestone"})
 })
 @Getter
 @Setter
@@ -31,15 +31,17 @@ public class Notification {
     @Column(nullable = false, length = 15)
     private NotificationType type;
 
-    @Column(name = "alert_day")
-    private Integer alertDay;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "milestone", length = 30)
+    private NotificationMilestone milestone;
 
     @Column(nullable = false, length = 500)
     private String message;
 
-    @Column(name = "is_read", nullable = false)
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 15)
     @Builder.Default
-    private boolean isRead = false;
+    private NotificationStatus status = NotificationStatus.PENDING;
 
     @Column(name = "sent_at", nullable = false)
     @Builder.Default
@@ -52,3 +54,4 @@ public class Notification {
     @Column(name = "read_at")
     private LocalDateTime readAt;
 }
+

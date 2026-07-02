@@ -99,7 +99,8 @@ app:
 # Cron format: giây phút giờ ngày tháng thứ
 scheduler:
   update-status-cron: "0 1 0 * * ?"     # 00:01 hàng ngày
-  check-expiry-cron:  "0 */5 * * * ?"   # Mỗi 5 phút (hỗ trợ các khoảng thông báo ngắn)
+  check-expiry-cron:  "0 0 * * * ?"     # Mỗi giờ (00:00, 01:00, ...)
+
 
 # ── Actuator / Health ──────────────────────────────────────────────────────────
 management:

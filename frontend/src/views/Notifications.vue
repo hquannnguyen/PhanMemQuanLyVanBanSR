@@ -60,14 +60,14 @@
             <template #default="{ row }">
               <el-button
                 v-if="!row.isRead"
-                type="text"
+                link
                 size="small"
                 @click.stop="markAsRead(row.id)"
               >
                 Đánh dấu đã đọc
               </el-button>
               <el-button
-                type="text"
+                link
                 size="small"
                 @click.stop="viewDocument(row.documentId)"
               >

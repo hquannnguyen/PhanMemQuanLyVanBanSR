@@ -8,12 +8,13 @@ import com.dsems.repository.UserRepository;
 import com.dsems.service.NotificationService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
+import com.dsems.config.EndpointConfig;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/notifications")
+@RequestMapping(EndpointConfig.NOTIFICATIONS_BASE)
 public class NotificationController {
 
     private final NotificationService notificationService;
@@ -40,14 +41,16 @@ public class NotificationController {
                         .documentCode(n.getDocument().getCode())
                         .documentTitle(n.getDocument().getTitle())
                         .type(n.getType())
-                        .alertDay(n.getAlertDay())
+                        .milestone(n.getMilestone() != null ? n.getMilestone().getValue() : null)
                         .message(n.getMessage())
-                        .isRead(n.isRead())
+                        .status(n.getStatus().name())
+                        .isRead(n.getStatus() == com.dsems.entity.NotificationStatus.READ)
                         .sentAt(n.getSentAt())
                         .build())
                 .toList();
 
         return ResponseEntity.ok(ApiResponse.success(responseList, "Lấy danh sách thông báo thành công"));
+
     }
 
     @PatchMapping("/{id}/read")

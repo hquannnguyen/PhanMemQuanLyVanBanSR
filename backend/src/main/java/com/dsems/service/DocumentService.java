@@ -25,4 +25,5 @@ public interface DocumentService {
     void deleteDocumentFile(Long fileId);
     DocumentResponse renew(Long id, com.dsems.dto.DocumentRenewRequest request);
     boolean existsByCode(String code, Long excludeId);
+    com.dsems.dto.DocumentSuggestionResponse extractMetadata(MultipartFile file);
 }

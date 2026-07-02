@@ -107,7 +107,31 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolationException(DataIntegrityViolationException ex) {
         log.warn("[DATA INTEGRITY VIOLATION] Database integrity violation: ", ex);
-        ApiResponse<Void> response = ApiResponse.error("Lỗi ràng buộc dữ liệu hoặc trùng lặp khoá chính/khoá duy nhất.");
+        
+        String mostSpecificMessage = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : "";
+        String friendlyMessage = "Lỗi ràng buộc dữ liệu hoặc trùng lặp khoá chính/khoá duy nhất.";
+        
+        if (mostSpecificMessage != null && !mostSpecificMessage.isEmpty()) {
+            if (mostSpecificMessage.contains("uq_documents_code")) {
+                friendlyMessage = "Mã văn bản đã tồn tại trong hệ thống. Vui lòng chọn mã khác.";
+            } else if (mostSpecificMessage.contains("uq_users_username")) {
+                friendlyMessage = "Tên đăng nhập đã tồn tại trong hệ thống.";
+            } else if (mostSpecificMessage.contains("uq_users_email")) {
+                friendlyMessage = "Địa chỉ email đã tồn tại trong hệ thống.";
+            } else if (mostSpecificMessage.contains("uq_roles_name")) {
+                friendlyMessage = "Tên vai trò đã tồn tại.";
+            } else if (mostSpecificMessage.contains("uq_categories_name_parent")) {
+                friendlyMessage = "Tên danh mục đã tồn tại trong cùng cấp thư mục này.";
+            } else if (mostSpecificMessage.contains("uq_global_config")) {
+                friendlyMessage = "Cấu hình cảnh báo toàn hệ thống đã tồn tại.";
+            } else if (mostSpecificMessage.contains("uq_category_config")) {
+                friendlyMessage = "Cấu hình cảnh báo cho danh mục này đã tồn tại.";
+            } else if (mostSpecificMessage.contains("uq_document_config")) {
+                friendlyMessage = "Cấu hình cảnh báo cho văn bản này đã tồn tại.";
+            }
+        }
+        
+        ApiResponse<Void> response = ApiResponse.error(friendlyMessage);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 

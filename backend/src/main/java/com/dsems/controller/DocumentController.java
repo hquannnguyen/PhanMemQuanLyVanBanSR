@@ -12,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import com.dsems.config.EndpointConfig;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/documents")
+@RequestMapping(EndpointConfig.DOCUMENTS_BASE)
 public class DocumentController {
 
     private final DocumentService documentService;
@@ -139,5 +140,36 @@ public class DocumentController {
                 .contentType(MediaType.parseMediaType(contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + resource.getFilename() + "\"")
                 .body(resource);
+    }
+
+    @GetMapping("/files/{storedName}/view")
+    public ResponseEntity<Resource> viewFile(@PathVariable String storedName) {
+        Resource resource = fileStorageService.getFile(storedName);
+        
+        String contentType = "application/octet-stream";
+        try {
+            contentType = resource.getURL().openConnection().getContentType();
+        } catch (Exception ignored) {}
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(contentType))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                .body(resource);
+    }
+
+    @PostMapping(value = "/extract-metadata", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ResponseEntity<ApiResponse<com.dsems.dto.DocumentSuggestionResponse>> extractMetadata(
+            @RequestParam("file") MultipartFile file) {
+        com.dsems.dto.DocumentSuggestionResponse response = documentService.extractMetadata(file);
+        return ResponseEntity.ok(ApiResponse.success(response, "Trích xuất metadata thành công"));
+    }
+
+    @PostMapping(value = "/suggest", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ResponseEntity<ApiResponse<com.dsems.dto.DocumentSuggestionResponse>> suggest(
+            @RequestParam("file") MultipartFile file) {
+        com.dsems.dto.DocumentSuggestionResponse response = documentService.extractMetadata(file);
+        return ResponseEntity.ok(ApiResponse.success(response, "Gợi ý thông tin thành công"));
     }
 }

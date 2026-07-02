@@ -5,6 +5,7 @@ import com.dsems.dto.EvaluationRequest;
 import com.dsems.dto.EvaluationResponse;
 import com.dsems.entity.*;
 import com.dsems.exception.BusinessException;
+import com.dsems.exception.ExceptionMessages;
 import com.dsems.exception.NotFoundException;
 import com.dsems.repository.DocumentRepository;
 import com.dsems.repository.EvaluationFileRepository;
@@ -45,7 +46,7 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Override
     public List<EvaluationResponse> getByDocument(Long documentId) {
         if (!documentRepository.existsById(documentId)) {
-            throw new NotFoundException("Không tìm thấy văn bản với ID: " + documentId);
+            throw new NotFoundException(String.format(ExceptionMessages.DOCUMENT_NOT_FOUND, documentId));
         }
         List<EvaluationReport> reports = evaluationReportRepository.findByDocumentIdAndIsDeletedFalse(documentId);
         return reports.stream().map(this::mapToResponse).toList();
@@ -55,7 +56,7 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Transactional
     public EvaluationResponse create(EvaluationRequest request) {
         Document doc = documentRepository.findByIdAndIsDeletedFalse(request.getDocumentId())
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy văn bản với ID: " + request.getDocumentId()));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.DOCUMENT_NOT_FOUND, request.getDocumentId())));
 
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByUsername(username).orElse(null);
@@ -84,7 +85,7 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Transactional
     public EvaluationResponse update(Long id, EvaluationRequest request) {
         EvaluationReport report = evaluationReportRepository.findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy biên bản đánh giá với ID: " + id));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.EVALUATION_NOT_FOUND, id)));
 
         Document doc = report.getDocument();
 
@@ -108,7 +109,7 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Transactional
     public void softDelete(Long id) {
         EvaluationReport report = evaluationReportRepository.findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy biên bản đánh giá với ID: " + id));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.EVALUATION_NOT_FOUND, id)));
 
         Document doc = report.getDocument();
 
@@ -129,7 +130,7 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Transactional
     public EvaluationFileResponse uploadEvaluationFile(Long reportId, MultipartFile file) {
         EvaluationReport report = evaluationReportRepository.findByIdAndIsDeletedFalse(reportId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy biên bản đánh giá với ID: " + reportId));
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.EVALUATION_NOT_FOUND, reportId)));
 
         Document doc = report.getDocument();
 
@@ -159,7 +160,7 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Override
     public List<EvaluationFileResponse> getEvaluationFiles(Long reportId) {
         if (!evaluationReportRepository.existsById(reportId)) {
-            throw new NotFoundException("Không tìm thấy biên bản đánh giá với ID: " + reportId);
+            throw new NotFoundException(String.format(ExceptionMessages.EVALUATION_NOT_FOUND, reportId));
         }
         List<EvaluationFile> files = evaluationFileRepository.findByReportId(reportId);
         return files.stream().map(this::mapToFileResponse).toList();
@@ -167,7 +168,7 @@ public class EvaluationServiceImpl implements EvaluationService {
 
     private void checkPermission(Document doc, User currentUser) {
         if (currentUser == null) {
-            throw new AccessDeniedException("Bạn không có quyền thực hiện chức năng này");
+            throw new AccessDeniedException(ExceptionMessages.ACCESS_DENIED_GENERIC);
         }
         boolean isAdminOrManager = currentUser.getRoles().stream()
                 .anyMatch(r -> r.getRoleName().equals("ROLE_ADMIN") || r.getRoleName().equals("ROLE_MANAGER"));
@@ -176,7 +177,7 @@ public class EvaluationServiceImpl implements EvaluationService {
         }
 
         if (doc.getResponsibleUser() == null || !doc.getResponsibleUser().getId().equals(currentUser.getId())) {
-            throw new AccessDeniedException("Bạn không phải là người phụ trách văn bản này");
+            throw new AccessDeniedException(ExceptionMessages.ACCESS_DENIED_NOT_RESPONSIBLE);
         }
     }
 

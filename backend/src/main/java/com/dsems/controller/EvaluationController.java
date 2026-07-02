@@ -8,13 +8,14 @@ import com.dsems.dto.EvaluationResponse;
 import com.dsems.service.EvaluationService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import com.dsems.config.EndpointConfig;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/evaluations")
+@RequestMapping(EndpointConfig.EVALUATIONS_BASE)
 public class EvaluationController {
 
     private final EvaluationService evaluationService;

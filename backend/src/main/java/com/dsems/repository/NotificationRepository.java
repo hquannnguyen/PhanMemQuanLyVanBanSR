@@ -1,6 +1,7 @@
 package com.dsems.repository;
 
 import com.dsems.entity.Notification;
+import com.dsems.entity.NotificationMilestone;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -9,7 +10,7 @@ import java.util.List;
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
-    boolean existsByDocumentIdAndUserIdAndAlertDay(Long documentId, Long userId, Integer alertDay);
+    boolean existsByDocumentIdAndUserIdAndMilestone(Long documentId, Long userId, NotificationMilestone milestone);
 
     boolean existsByDocumentIdAndUserIdAndType(Long documentId, Long userId, com.dsems.entity.NotificationType type);
 
@@ -17,3 +18,4 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     List<Notification> findByUserIdOrderByCreatedAtDesc(Long userId);
 }
+

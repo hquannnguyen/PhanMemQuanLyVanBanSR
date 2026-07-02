@@ -13,8 +13,8 @@
               <el-tag :type="document.documentType === 'VANBAN' ? 'info' : 'primary'">
                 {{ document.documentType }}
               </el-tag>
-              <span :class="['status-badge', getStatusClass(document.status)]">
-                {{ getStatusLabel(document.status) }}
+              <span :class="['status-badge', getStatusClass(document)]">
+                {{ getStatusLabel(document) }}
               </span>
             </div>
           </div>
@@ -49,11 +49,11 @@
                   <el-descriptions-item label="Ngày hiệu lực">{{ formatDate(document.effectiveDate) }}</el-descriptions-item>
                   <el-descriptions-item label="Ngày hết hạn">{{ formatDate(document.expirationDate) }}</el-descriptions-item>
                   
-                  <el-descriptions-item label="Người phụ trách">{{ document.responsibleUserFullName }}</el-descriptions-item>
+                  <el-descriptions-item label="Người phụ trách">{{ document.responsibleFullName }}</el-descriptions-item>
                   <el-descriptions-item label="Hình thức hiệu lực">{{ document.effectiveType || '-' }}</el-descriptions-item>
                   
                   <el-descriptions-item label="Đơn vị ban hành">{{ document.issuingOrg || '-' }}</el-descriptions-item>
-                  <el-descriptions-item label="Ngày ký">{{ formatDate(document.signDate) }}</el-descriptions-item>
+                  <el-descriptions-item label="Ngày ký">{{ formatDate(document.issuedDate) }}</el-descriptions-item>
                   
                   <el-descriptions-item label="Người ký">{{ document.signUser || '-' }}</el-descriptions-item>
                   <el-descriptions-item label="Mốc báo trước (ngày)">{{ document.alertDays || 'Chưa cấu hình' }}</el-descriptions-item>
@@ -61,7 +61,7 @@
 
                 <div class="description-section">
                   <h4>Mô tả tóm tắt:</h4>
-                  <p class="description-text">{{ document.description || 'Không có mô tả chi tiết cho văn bản này.' }}</p>
+                  <p class="description-text">{{ document.notes || 'Không có mô tả chi tiết cho văn bản này.' }}</p>
                 </div>
               </el-card>
             </el-col>
@@ -76,18 +76,22 @@
                 </template>
                 
                 <div class="status-summary">
-                  <div class="status-indicator" :class="getStatusClass(document.status)">
+                  <div class="status-indicator" :class="getStatusClass(document)">
                     <el-icon :size="48">
-                      <CircleCheck v-if="document.status === 'ACTIVE'" />
-                      <Warning v-else-if="document.status === 'EXPIRING'" />
+                      <CircleCheck v-if="document.status === 'ACTIVE' && !document.isExpiring && !document.isCritical" />
+                      <Warning v-else-if="document.isExpiring && !document.isCritical" />
+                      <Timer v-else-if="document.isCritical" />
                       <CircleClose v-else-if="document.status === 'EXPIRED'" />
                       <Clock v-else />
                     </el-icon>
-                    <h3>{{ getStatusLabel(document.status) }}</h3>
+                    <h3>{{ getStatusLabel(document) }}</h3>
                   </div>
 
-                  <div v-if="document.status === 'EXPIRING'" class="alert-message warning">
-                    <p><strong>Cảnh báo:</strong> Văn bản này sắp hết hạn vào ngày {{ formatDate(document.expirationDate) }}. Vui lòng liên hệ người phụ trách hoặc tiến hành gia hạn.</p>
+                  <div v-if="document.isCritical" class="alert-message danger">
+                    <p><strong>Cần xử lý gấp:</strong> Văn bản sắp hết hạn trong vòng 24 giờ (vào ngày {{ formatDate(document.expirationDate) }}). Vui lòng gia hạn ngay!</p>
+                  </div>
+                  <div v-else-if="document.isExpiring" class="alert-message warning">
+                    <p><strong>Cảnh báo:</strong> Văn bản này sắp hết hạn vào ngày {{ formatDate(document.expirationDate) }} (còn {{ document.daysLeft }} ngày). Vui lòng liên hệ người phụ trách hoặc tiến hành gia hạn.</p>
                   </div>
                   <div v-else-if="document.status === 'EXPIRED'" class="alert-message danger">
                     <p><strong>Cảnh báo:</strong> Văn bản đã hết hiệu lực từ ngày {{ formatDate(document.expirationDate) }}. Các hành động pháp lý cần được tạm dừng hoặc gia hạn ngay.</p>
@@ -152,11 +156,19 @@
                   {{ formatDateTime(row.uploadedAt) }}
                 </template>
               </el-table-column>
-              <el-table-column label="Thao tác" :width="hasWritePermission ? 180 : 120" align="center">
+              <el-table-column label="Thao tác" :width="hasWritePermission ? 260 : 180" align="center">
                 <template #default="{ row }">
                   <div style="display: flex; gap: 8px; justify-content: center;">
                     <el-button type="primary" size="small" @click="downloadFile(row.storedName)">
                       Tải về
+                    </el-button>
+                    <el-button 
+                      v-if="row.mimeType === 'application/pdf' || row.mimeType.startsWith('image/')"
+                      type="success" 
+                      size="small" 
+                      @click="previewFile(row)"
+                    >
+                      Xem trước
                     </el-button>
                     <el-button 
                       v-if="hasWritePermission" 
@@ -244,9 +256,20 @@
                           {{ formatSize(row.fileSize) }}
                         </template>
                       </el-table-column>
-                      <el-table-column label="Tải về" width="100" align="center">
+                      <el-table-column label="Thao tác" width="180" align="center">
                         <template #default="{ row }">
-                          <el-button type="text" @click="downloadFile(row.storedName)">Tải về</el-button>
+                          <div style="display: flex; gap: 8px; justify-content: center;">
+                            <el-button link size="small" @click="downloadFile(row.storedName)">Tải về</el-button>
+                            <el-button 
+                              v-if="row.mimeType === 'application/pdf' || row.mimeType.startsWith('image/')"
+                              link 
+                              size="small" 
+                              style="color: #67c23a;"
+                              @click="previewFile(row)"
+                            >
+                              Xem trước
+                            </el-button>
+                          </div>
                         </template>
                       </el-table-column>
                     </el-table>
@@ -372,6 +395,53 @@
         </div>
       </template>
     </el-dialog>
+
+    <!-- File Preview Dialog -->
+    <el-dialog
+      v-model="previewDialogVisible"
+      title="Xem trước tài liệu"
+      width="90%"
+      destroy-on-close
+      align-center
+    >
+      <div v-if="previewingFile" style="text-align: center; max-height: 80vh; display: flex; flex-direction: column; gap: 10px;">
+        <!-- Zoom toolbar for images -->
+        <div v-if="previewingFile.mimeType.startsWith('image/')" style="display: flex; gap: 10px; justify-content: center; align-items: center; background: #f5f7fa; padding: 8px 15px; border-radius: 4px; border: 1px solid #e4e7ed; flex-shrink: 0;">
+          <el-button-group>
+            <el-button type="primary" @click="zoomIn">
+              <el-icon><ZoomIn /></el-icon> Phóng to
+            </el-button>
+            <el-button type="primary" @click="zoomOut">
+              <el-icon><ZoomOut /></el-icon> Thu nhỏ
+            </el-button>
+            <el-button @click="resetZoom">Đặt lại (100%)</el-button>
+          </el-button-group>
+          <span style="font-size: 14px; font-weight: bold; color: #606266; margin-left: 10px;">Tỷ lệ: {{ zoomScale }}%</span>
+        </div>
+
+        <!-- Scrollable preview container -->
+        <div style="flex-grow: 1; overflow: auto; padding: 5px; border: 1px solid #dcdfe6; border-radius: 6px; background-color: #fafafa;">
+          <div v-if="previewingFile.mimeType.startsWith('image/')" class="image-preview">
+            <el-image 
+              :src="previewFileUrl" 
+              :style="{ width: `${zoomScale}%`, maxWidth: 'none', transition: 'width 0.2s', display: 'block', margin: '0 auto' }" 
+            />
+          </div>
+          <div v-else-if="previewingFile.mimeType === 'application/pdf'" class="pdf-preview" style="height: 70vh;">
+            <iframe :src="previewFileUrl" width="100%" height="100%" style="border: none;"></iframe>
+          </div>
+          <div v-else>
+            <el-empty description="Không hỗ trợ xem trước trực tuyến cho định dạng này. Vui lòng tải về." />
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="previewDialogVisible = false">Đóng</el-button>
+          <el-button type="primary" @click="downloadFile(previewingFile.storedName)">Tải về</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -407,25 +477,42 @@ const canCreateEvaluation = computed(() => {
   return document.value && authStore.user && document.value.responsibleUserId === authStore.user.id
 })
 
-// Methods
-const getStatusLabel = (status: string) => {
-  switch (status) {
-    case 'UPCOMING': return 'Chưa hiệu lực'
-    case 'ACTIVE': return 'Đang hoạt động'
-    case 'EXPIRING': return 'Sắp hết hạn'
-    case 'EXPIRED': return 'Đã hết hạn'
-    default: return status
+const getStatusLabel = (doc: any) => {
+  if (!doc) return ''
+  if (typeof doc === 'string') {
+    switch (doc) {
+      case 'UPCOMING': return 'Chưa hiệu lực'
+      case 'ACTIVE': return 'Đang hoạt động'
+      case 'EXPIRING': return 'Sắp hết hạn'
+      case 'CRITICAL': return 'Cần xử lý gấp'
+      case 'EXPIRED': return 'Đã hết hạn'
+      default: return doc
+    }
   }
+  if (doc.status === 'EXPIRED') return 'Đã hết hạn'
+  if (doc.status === 'UPCOMING') return 'Chưa hiệu lực'
+  if (doc.isCritical) return 'Cần xử lý gấp'
+  if (doc.isExpiring) return 'Sắp hết hạn'
+  return 'Đang hoạt động'
 }
 
-const getStatusClass = (status: string) => {
-  switch (status) {
-    case 'UPCOMING': return 'status-upcoming'
-    case 'ACTIVE': return 'status-active'
-    case 'EXPIRING': return 'status-expiring'
-    case 'EXPIRED': return 'status-expired'
-    default: return ''
+const getStatusClass = (doc: any) => {
+  if (!doc) return ''
+  if (typeof doc === 'string') {
+    switch (doc) {
+      case 'UPCOMING': return 'status-upcoming'
+      case 'ACTIVE': return 'status-active'
+      case 'EXPIRING': return 'status-expiring'
+      case 'CRITICAL': return 'status-critical'
+      case 'EXPIRED': return 'status-expired'
+      default: return ''
+    }
   }
+  if (doc.status === 'EXPIRED') return 'status-expired'
+  if (doc.status === 'UPCOMING') return 'status-upcoming'
+  if (doc.isCritical) return 'status-critical'
+  if (doc.isExpiring) return 'status-expiring'
+  return 'status-active'
 }
 
 const getConclusionLabel = (c: string) => {
@@ -795,6 +882,30 @@ const handleEvaluationSubmit = async () => {
       }
     }
   })
+}
+
+const previewDialogVisible = ref(false)
+const previewingFile = ref<any>(null)
+const previewFileUrl = ref('')
+const zoomScale = ref(100)
+
+const zoomIn = () => {
+  zoomScale.value = Math.min(zoomScale.value + 20, 300)
+}
+
+const zoomOut = () => {
+  zoomScale.value = Math.max(zoomScale.value - 20, 50)
+}
+
+const resetZoom = () => {
+  zoomScale.value = 100
+}
+
+const previewFile = (file: any) => {
+  resetZoom()
+  previewingFile.value = file
+  previewFileUrl.value = `/api/v1/documents/files/${file.storedName}/view`
+  previewDialogVisible.value = true
 }
 
 onMounted(() => {

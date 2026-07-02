@@ -1,6 +1,7 @@
 package com.dsems.service.impl;
 
 import com.dsems.exception.BusinessException;
+import com.dsems.exception.ExceptionMessages;
 import com.dsems.service.FileStorageService;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
@@ -48,12 +49,12 @@ public class FileStorageServiceImpl implements FileStorageService {
     @Override
     public void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new BusinessException("File tải lên không được để trống");
+            throw new BusinessException(ExceptionMessages.FILE_EMPTY);
         }
 
         String originalFilename = file.getOriginalFilename();
         if (originalFilename == null) {
-            throw new BusinessException("Tên file không hợp lệ");
+            throw new BusinessException(ExceptionMessages.FILE_INVALID_NAME);
         }
 
         String ext = "";
@@ -63,16 +64,16 @@ public class FileStorageServiceImpl implements FileStorageService {
         }
 
         if (forbiddenExtensions != null && forbiddenExtensions.contains(ext)) {
-            throw new BusinessException("Định dạng file ." + ext + " bị cấm tải lên hệ thống");
+            throw new BusinessException(String.format(ExceptionMessages.FILE_FORBIDDEN_EXT, ext));
         }
 
         try (InputStream is = file.getInputStream()) {
             String detectedMimeType = tika.detect(is, originalFilename);
             if (allowedTypes != null && !allowedTypes.contains(detectedMimeType)) {
-                throw new BusinessException("Loại file không được hỗ trợ: " + detectedMimeType);
+                throw new BusinessException(String.format(ExceptionMessages.FILE_UNSUPPORTED_TYPE, detectedMimeType));
             }
         } catch (IOException e) {
-            throw new BusinessException("Không thể đọc định dạng file thực tế: " + e.getMessage());
+            throw new BusinessException(String.format(ExceptionMessages.FILE_UNREADABLE, e.getMessage()));
         }
     }
 
@@ -93,7 +94,7 @@ public class FileStorageServiceImpl implements FileStorageService {
                     .normalize().toAbsolutePath();
 
             if (!destinationFile.getParent().equals(this.rootLocation)) {
-                throw new BusinessException("Cannot store file outside current directory");
+                throw new BusinessException(ExceptionMessages.FILE_PATH_TRAVERSAL);
             }
 
             try (InputStream inputStream = file.getInputStream()) {
@@ -101,7 +102,7 @@ public class FileStorageServiceImpl implements FileStorageService {
             }
             return storedName;
         } catch (IOException e) {
-            throw new BusinessException("Lỗi lưu file lên hệ thống: " + e.getMessage());
+            throw new BusinessException(String.format(ExceptionMessages.FILE_STORE_ERROR, e.getMessage()));
         }
     }
 
@@ -113,10 +114,10 @@ public class FileStorageServiceImpl implements FileStorageService {
             if (resource.exists() || resource.isReadable()) {
                 return resource;
             } else {
-                throw new BusinessException("Không thể tìm thấy file hoặc file không thể đọc: " + storedName);
+                throw new BusinessException(String.format(ExceptionMessages.FILE_NOT_FOUND, storedName));
             }
         } catch (MalformedURLException e) {
-            throw new BusinessException("Đường dẫn file không hợp lệ: " + e.getMessage());
+            throw new BusinessException(String.format(ExceptionMessages.FILE_PATH_INVALID, e.getMessage()));
         }
     }
 
@@ -126,7 +127,7 @@ public class FileStorageServiceImpl implements FileStorageService {
             Path file = rootLocation.resolve(storedName).normalize();
             Files.deleteIfExists(file);
         } catch (IOException e) {
-            throw new BusinessException("Không thể xoá file vật lý: " + e.getMessage());
+            throw new BusinessException(String.format(ExceptionMessages.FILE_DELETE_ERROR, e.getMessage()));
         }
     }
 }

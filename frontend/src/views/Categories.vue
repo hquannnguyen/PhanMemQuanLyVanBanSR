@@ -28,14 +28,14 @@
             </span>
             <span v-if="hasWritePermission" class="node-actions">
               <el-button
-                type="text"
+                link
                 size="small"
                 @click="openAddChildDialog(data)"
               >
                 Thêm con
               </el-button>
               <el-button
-                type="text"
+                link
                 size="small"
                 style="color: #e6a23c;"
                 @click="openEditDialog(data)"
@@ -49,7 +49,7 @@
                 @confirm="handleDelete(data.id)"
               >
                 <template #reference>
-                  <el-button type="text" size="small" style="color: #f56c6c;">
+                  <el-button link size="small" style="color: #f56c6c;">
                     Xóa
                   </el-button>
                 </template>

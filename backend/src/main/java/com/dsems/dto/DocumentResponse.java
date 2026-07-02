@@ -28,4 +28,10 @@ public class DocumentResponse {
     private LocalDateTime createdAt;
     private String updatedByUsername;
     private LocalDateTime updatedAt;
+    private Integer alertDays;
+    private Integer daysLeft;
+    private Boolean isExpiring;
+    private Boolean isCritical;
+    private NextMilestoneDto nextMilestone;
 }
+

@@ -22,4 +22,14 @@ public interface DocumentRepository extends JpaRepository<Document, Long>, JpaSp
 
     @Query("SELECT COUNT(d) FROM Document d WHERE d.isDeleted = false AND d.category.id = :categoryId")
     long countByCategoryIdAndIsDeletedFalse(Long categoryId);
+
+    @Query("SELECT DISTINCT d FROM Document d " +
+           "LEFT JOIN FETCH d.responsibleUser " +
+           "LEFT JOIN FETCH d.createdBy " +
+           "WHERE d.isDeleted = false " +
+           "AND d.status = 'ACTIVE' " +
+           "AND d.expirationDate IS NOT NULL " +
+           "AND d.expirationDate <= :maxAlertDate")
+    List<Document> findActiveDocumentsNeedingAlertCheck(@org.springframework.data.repository.query.Param("maxAlertDate") java.time.LocalDate maxAlertDate);
 }
+

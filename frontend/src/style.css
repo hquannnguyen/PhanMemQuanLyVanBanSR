@@ -102,3 +102,8 @@ html, body, #app {
   background-color: #fef2f2;
   color: #b91c1c;
 }
+
+.status-critical {
+  background-color: #fff1f2;
+  color: #e11d48;
+}

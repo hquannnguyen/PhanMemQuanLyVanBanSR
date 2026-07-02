@@ -2,20 +2,32 @@ package com.dsems.service.impl;
 
 import com.dsems.entity.AlertConfig;
 import com.dsems.entity.AlertConfigType;
+import com.dsems.entity.AlertMilestone;
 import com.dsems.entity.Document;
 import com.dsems.repository.AlertConfigRepository;
 import com.dsems.service.AlertConfigService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 @Service
 public class AlertConfigServiceImpl implements AlertConfigService {
 
     private final AlertConfigRepository alertConfigRepository;
+    private AlertConfigService self;
 
     public AlertConfigServiceImpl(AlertConfigRepository alertConfigRepository) {
         this.alertConfigRepository = alertConfigRepository;
+    }
+
+    @Autowired
+    public void setSelf(@Lazy AlertConfigService self) {
+        this.self = self;
     }
 
     @Override
@@ -48,6 +60,32 @@ public class AlertConfigServiceImpl implements AlertConfigService {
         return config != null ? config.getNotifyInterval() : "1d";
     }
 
+    @Override
+    public List<AlertMilestone> getEffectiveMilestones(Document doc) {
+        AlertConfig config = getEffectiveConfig(doc);
+        if (config != null && config.getMilestones() != null && !config.getMilestones().isEmpty()) {
+            return config.getMilestones().stream().filter(AlertMilestone::isEnabled).toList();
+        }
+        // Fallback to global config milestones if effective config has no milestones
+        AlertConfig globalConfig = self.getGlobalConfigCached();
+        if (globalConfig != null && globalConfig.getMilestones() != null && !globalConfig.getMilestones().isEmpty()) {
+            return globalConfig.getMilestones().stream().filter(AlertMilestone::isEnabled).toList();
+        }
+        return Collections.emptyList();
+    }
+
+    @Override
+    @Cacheable(value = "globalAlertConfig")
+    public AlertConfig getGlobalConfigCached() {
+        return alertConfigRepository.findByConfigType(AlertConfigType.GLOBAL).orElse(null);
+    }
+
+    @Override
+    @Cacheable(value = "categoryAlertConfig", key = "#categoryId")
+    public AlertConfig getCategoryConfigCached(Long categoryId) {
+        return alertConfigRepository.findByCategoryId(categoryId).orElse(null);
+    }
+
     private AlertConfig getEffectiveConfig(Document doc) {
         if (doc == null) {
             return null;
@@ -63,18 +101,13 @@ public class AlertConfigServiceImpl implements AlertConfigService {
 
         // 2. Category config
         if (doc.getCategory() != null && doc.getCategory().getId() != null) {
-            Optional<AlertConfig> catConfig = alertConfigRepository.findByCategoryId(doc.getCategory().getId());
-            if (catConfig.isPresent()) {
-                return catConfig.get();
+            AlertConfig catConfig = self.getCategoryConfigCached(doc.getCategory().getId());
+            if (catConfig != null) {
+                return catConfig;
             }
         }
 
         // 3. Global config
-        Optional<AlertConfig> globalConfig = alertConfigRepository.findByConfigType(AlertConfigType.GLOBAL);
-        if (globalConfig.isPresent()) {
-            return globalConfig.get();
-        }
-
-        return null;
+        return self.getGlobalConfigCached();
     }
 }

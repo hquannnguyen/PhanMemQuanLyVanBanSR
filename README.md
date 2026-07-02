@@ -450,10 +450,10 @@ Dự án hỗ trợ ba cách khởi chạy chính:
    docker compose up -d
    ```
 3. Truy cập hệ thống tại:
-   - **Frontend**: [http://localhost:80](http://localhost:80)
+   - **Frontend**: [http://localhost:83](http://localhost:80)
    - **Backend API**: [http://localhost:8080/api/v1](http://localhost:8080/api/v1)
    - **Mailpit (Hòm thư test)**: [http://localhost:8025](http://localhost:8025)
-
+   - **Swagger**: http://localhost:8080/swagger-ui/index.html
 ---
 
 #### Cách C: Chạy trong môi trường Production (Docker Production Build)

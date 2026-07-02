@@ -9,13 +9,14 @@ import com.dsems.entity.Document;
 import com.dsems.repository.AlertConfigRepository;
 import com.dsems.repository.CategoryRepository;
 import com.dsems.repository.DocumentRepository;
+import com.dsems.config.EndpointConfig;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.Optional;
 
 @RestController
-@RequestMapping("/api/v1/alert-configs")
+@RequestMapping(EndpointConfig.ALERT_CONFIGS_BASE)
 @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
 public class AlertConfigController {
 
@@ -50,6 +51,7 @@ public class AlertConfigController {
     }
 
     @PostMapping("/global")
+    @org.springframework.cache.annotation.CacheEvict(value = {"globalAlertConfig", "categoryAlertConfig"}, allEntries = true)
     public ResponseEntity<ApiResponse<AlertConfigDTO>> saveGlobalConfig(@RequestBody AlertConfigDTO dto) {
         AlertConfig config = alertConfigRepository.findByConfigType(AlertConfigType.GLOBAL)
                 .orElseGet(() -> AlertConfig.builder().configType(AlertConfigType.GLOBAL).build());
@@ -92,6 +94,7 @@ public class AlertConfigController {
     }
 
     @PostMapping("/category/{categoryId}")
+    @org.springframework.cache.annotation.CacheEvict(value = {"globalAlertConfig", "categoryAlertConfig"}, allEntries = true)
     public ResponseEntity<ApiResponse<AlertConfigDTO>> saveCategoryConfig(@PathVariable Long categoryId, @RequestBody AlertConfigDTO dto) {
         AlertConfig config = alertConfigRepository.findByCategoryId(categoryId)
                 .orElseGet(() -> {
@@ -115,6 +118,7 @@ public class AlertConfigController {
     }
 
     @DeleteMapping("/category/{categoryId}")
+    @org.springframework.cache.annotation.CacheEvict(value = {"globalAlertConfig", "categoryAlertConfig"}, allEntries = true)
     public ResponseEntity<ApiResponse<Void>> deleteCategoryConfig(@PathVariable Long categoryId) {
         alertConfigRepository.findByCategoryId(categoryId).ifPresent(alertConfigRepository::delete);
         return ResponseEntity.ok(ApiResponse.success(null, "Reset cấu hình danh mục về kế thừa thành công"));
