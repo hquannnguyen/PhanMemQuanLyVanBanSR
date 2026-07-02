@@ -6,10 +6,14 @@ import com.dsems.dto.DocumentRequest;
 import com.dsems.dto.DocumentResponse;
 import com.dsems.dto.NextMilestoneDto;
 import com.dsems.entity.*;
+import com.dsems.enums.DocumentStatus;
+import com.dsems.enums.DocumentType;
+import com.dsems.enums.NodeType;
+import com.dsems.enums.AlertConfigType;
 import com.dsems.exception.BusinessException;
 import com.dsems.exception.ExceptionMessages;
 import com.dsems.exception.NotFoundException;
-import com.dsems.repository.CategoryRepository;
+import com.dsems.repository.NodeRepository;
 import com.dsems.repository.DocumentFileRepository;
 import com.dsems.repository.DocumentRepository;
 import com.dsems.repository.UserRepository;
@@ -25,6 +29,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.multipart.MultipartFile;
+import com.dsems.annotation.Audit;
+import com.dsems.enums.AuditAction;
+import com.dsems.enums.AuditModule;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -36,7 +43,7 @@ import java.util.List;
 public class DocumentServiceImpl implements DocumentService {
 
     private final DocumentRepository documentRepository;
-    private final CategoryRepository categoryRepository;
+    private final NodeRepository nodeRepository;
     private final UserRepository userRepository;
     private final DocumentFileRepository documentFileRepository;
     private final FileStorageService fileStorageService;
@@ -45,7 +52,7 @@ public class DocumentServiceImpl implements DocumentService {
     private final com.dsems.service.FileMetadataExtractor fileMetadataExtractor;
 
     public DocumentServiceImpl(DocumentRepository documentRepository,
-                               CategoryRepository categoryRepository,
+                               NodeRepository nodeRepository,
                                UserRepository userRepository,
                                DocumentFileRepository documentFileRepository,
                                FileStorageService fileStorageService,
@@ -53,7 +60,7 @@ public class DocumentServiceImpl implements DocumentService {
                                com.dsems.repository.AlertConfigRepository alertConfigRepository,
                                com.dsems.service.FileMetadataExtractor fileMetadataExtractor) {
         this.documentRepository = documentRepository;
-        this.categoryRepository = categoryRepository;
+        this.nodeRepository = nodeRepository;
         this.userRepository = userRepository;
         this.documentFileRepository = documentFileRepository;
         this.fileStorageService = fileStorageService;
@@ -78,6 +85,7 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.CREATE, module = AuditModule.DOCUMENT, description = "Tạo mới văn bản")
     public DocumentResponse create(DocumentRequest request) {
         // BR-01: unique code case-insensitive
         if (documentRepository.existsByCodeIgnoreCaseAndIsDeletedFalse(request.getCode())) {
@@ -89,10 +97,10 @@ public class DocumentServiceImpl implements DocumentService {
             throw new BusinessException(ExceptionMessages.DOCUMENT_DATE_INVALID);
         }
 
-        Category category = categoryRepository.findById(request.getCategoryId())
-                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.CATEGORY_NOT_FOUND, request.getCategoryId())));
-        if (category.isDeleted()) {
-            throw new BusinessException(ExceptionMessages.DOCUMENT_CATEGORY_DELETED);
+        Node parent = nodeRepository.findById(request.getCategoryId())
+                .orElseThrow(() -> new NotFoundException(String.format("Thư mục không tồn tại: %d", request.getCategoryId())));
+        if (parent.getType() != NodeType.FOLDER) {
+            throw new BusinessException("Thành phần cha phải là một Thư mục");
         }
 
         User responsibleUser = null;
@@ -107,7 +115,15 @@ public class DocumentServiceImpl implements DocumentService {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByUsername(username).orElse(null);
 
+        Node node = Node.builder()
+                .parent(parent)
+                .name(request.getTitle())
+                .type(NodeType.DOCUMENT)
+                .createdBy(currentUser)
+                .build();
+
         Document doc = Document.builder()
+                .node(node)
                 .code(request.getCode())
                 .title(request.getTitle())
                 .documentType(request.getDocumentType())
@@ -116,13 +132,14 @@ public class DocumentServiceImpl implements DocumentService {
                 .expirationDate(request.getExpirationDate())
                 .issuingOrg(request.getIssuingOrg())
                 .notes(request.getNotes())
-                .category(category)
                 .responsibleUser(responsibleUser)
                 .createdBy(currentUser)
                 .createdAt(LocalDateTime.now())
                 .updatedBy(currentUser)
                 .updatedAt(LocalDateTime.now())
                 .isDeleted(false)
+                .signUser(request.getSignUser())
+                .effectiveType(request.getEffectiveType())
                 .build();
 
         // Tính trạng thái tài liệu
@@ -163,7 +180,7 @@ public class DocumentServiceImpl implements DocumentService {
         if (request.getAlertDays() != null) {
             com.dsems.entity.AlertConfig alertConfig = alertConfigRepository.findByDocumentId(saved.getId())
                     .orElseGet(() -> com.dsems.entity.AlertConfig.builder()
-                            .configType(com.dsems.entity.AlertConfigType.DOCUMENT)
+                            .configType(com.dsems.enums.AlertConfigType.DOCUMENT)
                             .document(saved)
                             .build());
             alertConfig.setAlertDays(request.getAlertDays());
@@ -175,6 +192,7 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.UPDATE, module = AuditModule.DOCUMENT, description = "Cập nhật thông tin văn bản")
     public DocumentResponse update(Long id, DocumentRequest request) {
         Document doc = documentRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.DOCUMENT_NOT_FOUND, id)));
@@ -189,10 +207,10 @@ public class DocumentServiceImpl implements DocumentService {
             throw new BusinessException(ExceptionMessages.DOCUMENT_DATE_INVALID);
         }
 
-        Category category = categoryRepository.findById(request.getCategoryId())
-                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.CATEGORY_NOT_FOUND, request.getCategoryId())));
-        if (category.isDeleted()) {
-            throw new BusinessException(ExceptionMessages.DOCUMENT_CATEGORY_DELETED);
+        Node parent = nodeRepository.findById(request.getCategoryId())
+                .orElseThrow(() -> new NotFoundException(String.format("Thư mục không tồn tại: %d", request.getCategoryId())));
+        if (parent.getType() != NodeType.FOLDER) {
+            throw new BusinessException("Thành phần cha phải là một Thư mục");
         }
 
         User responsibleUser = null;
@@ -207,6 +225,13 @@ public class DocumentServiceImpl implements DocumentService {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByUsername(username).orElse(null);
 
+        Node node = doc.getNode();
+        if (node != null) {
+            node.setParent(parent);
+            node.setName(request.getTitle());
+            nodeRepository.save(node);
+        }
+
         doc.setCode(request.getCode());
         doc.setTitle(request.getTitle());
         doc.setDocumentType(request.getDocumentType());
@@ -215,10 +240,11 @@ public class DocumentServiceImpl implements DocumentService {
         doc.setExpirationDate(request.getExpirationDate());
         doc.setIssuingOrg(request.getIssuingOrg());
         doc.setNotes(request.getNotes());
-        doc.setCategory(category);
         doc.setResponsibleUser(responsibleUser);
         doc.setUpdatedBy(currentUser);
         doc.setUpdatedAt(LocalDateTime.now());
+        doc.setSignUser(request.getSignUser());
+        doc.setEffectiveType(request.getEffectiveType());
 
         // Tính trạng thái tài liệu
         doc.setStatus(calculateStatus(doc));
@@ -228,7 +254,7 @@ public class DocumentServiceImpl implements DocumentService {
         if (request.getAlertDays() != null) {
             com.dsems.entity.AlertConfig alertConfig = alertConfigRepository.findByDocumentId(saved.getId())
                     .orElseGet(() -> com.dsems.entity.AlertConfig.builder()
-                            .configType(com.dsems.entity.AlertConfigType.DOCUMENT)
+                            .configType(AlertConfigType.DOCUMENT)
                             .document(saved)
                             .build());
             alertConfig.setAlertDays(request.getAlertDays());
@@ -243,6 +269,7 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.DELETE, module = AuditModule.DOCUMENT, description = "Xóa mềm văn bản")
     public void softDelete(Long id) {
         Document doc = documentRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.DOCUMENT_NOT_FOUND, id)));
@@ -259,6 +286,7 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.UPDATE, module = AuditModule.DOCUMENT, description = "Gia hạn thời hạn văn bản")
     public DocumentResponse renew(Long id, com.dsems.dto.DocumentRenewRequest request) {
         Document doc = documentRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.DOCUMENT_NOT_FOUND, id)));
@@ -306,6 +334,7 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.UPLOAD, module = AuditModule.DOCUMENT, description = "Tải lên file đính kèm văn bản")
     public DocumentFileResponse uploadDocumentFile(Long id, MultipartFile file) {
         Document doc = documentRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.DOCUMENT_NOT_FOUND, id)));
@@ -341,6 +370,7 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.DELETE, module = AuditModule.DOCUMENT, description = "Xóa file đính kèm của văn bản")
     public void deleteDocumentFile(Long fileId) {
         DocumentFile docFile = documentFileRepository.findById(fileId)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.DOCUMENT_FILE_NOT_FOUND, fileId)));
@@ -382,7 +412,11 @@ public class DocumentServiceImpl implements DocumentService {
             }
 
             if (filter.getCategoryId() != null) {
-                predicates.add(cb.equal(root.get("category").get("id"), filter.getCategoryId()));
+                List<Long> folderIds = new ArrayList<>();
+                folderIds.add(filter.getCategoryId());
+                List<Node> allFolders = nodeRepository.findByType(NodeType.FOLDER);
+                collectDescendantFolderIds(filter.getCategoryId(), allFolders, folderIds);
+                predicates.add(root.get("node").get("parent").get("id").in(folderIds));
             }
 
             if (filter.getStatus() != null && !filter.getStatus().trim().isEmpty()) {
@@ -399,7 +433,7 @@ public class DocumentServiceImpl implements DocumentService {
                     Subquery<Integer> catSub = query.subquery(Integer.class);
                     Root<AlertConfig> catRoot = catSub.from(AlertConfig.class);
                     catSub.select(catRoot.get("alertDays"))
-                          .where(cb.equal(catRoot.get("category").get("id"), root.get("category").get("id")));
+                          .where(cb.equal(catRoot.get("node").get("id"), root.get("node").get("parent").get("id")));
 
                     Subquery<Integer> globSub = query.subquery(Integer.class);
                     Root<AlertConfig> globRoot = globSub.from(AlertConfig.class);
@@ -439,6 +473,28 @@ public class DocumentServiceImpl implements DocumentService {
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    private void collectDescendantFolderIds(Long parentId, List<Node> allFolders, List<Long> result) {
+        for (Node folder : allFolders) {
+            if (folder.getParent() != null && folder.getParent().getId().equals(parentId)) {
+                result.add(folder.getId());
+                collectDescendantFolderIds(folder.getId(), allFolders, result);
+            }
+        }
+    }
+
+    private String buildFolderPath(Node categoryNode) {
+        if (categoryNode == null) {
+            return "";
+        }
+        List<String> names = new ArrayList<>();
+        Node current = categoryNode;
+        while (current != null && current.getType() == NodeType.FOLDER) {
+            names.add(0, current.getName());
+            current = current.getParent();
+        }
+        return String.join(" / ", names);
     }
 
     private DocumentResponse mapToResponse(Document doc) {
@@ -481,31 +537,33 @@ public class DocumentServiceImpl implements DocumentService {
             }
         }
 
-        return DocumentResponse.builder()
-                .id(doc.getId())
-                .code(doc.getCode())
-                .title(doc.getTitle())
-                .documentType(doc.getDocumentType())
-                .issuedDate(doc.getIssuedDate())
-                .effectiveDate(doc.getEffectiveDate())
-                .expirationDate(doc.getExpirationDate())
-                .status(doc.getStatus())
-                .issuingOrg(doc.getIssuingOrg())
-                .notes(doc.getNotes())
-                .categoryId(doc.getCategory() != null ? doc.getCategory().getId() : null)
-                .categoryName(doc.getCategory() != null ? doc.getCategory().getName() : null)
-                .responsibleUserId(doc.getResponsibleUser() != null ? doc.getResponsibleUser().getId() : null)
-                .responsibleFullName(doc.getResponsibleUser() != null ? doc.getResponsibleUser().getFullName() : null)
-                .createdByUsername(doc.getCreatedBy() != null ? doc.getCreatedBy().getUsername() : null)
-                .createdAt(doc.getCreatedAt())
-                .updatedByUsername(doc.getUpdatedBy() != null ? doc.getUpdatedBy().getUsername() : null)
-                .updatedAt(doc.getUpdatedAt())
-                .alertDays(alertDays)
-                .daysLeft(daysLeft)
-                .isExpiring(isExpiring)
-                .isCritical(isCritical)
-                .nextMilestone(nextMilestoneDto)
-                .build();
+        DocumentResponse response = new DocumentResponse();
+        response.setId(doc.getId());
+        response.setCode(doc.getCode());
+        response.setTitle(doc.getTitle());
+        response.setDocumentType(doc.getDocumentType());
+        response.setIssuedDate(doc.getIssuedDate());
+        response.setEffectiveDate(doc.getEffectiveDate());
+        response.setExpirationDate(doc.getExpirationDate());
+        response.setStatus(doc.getStatus());
+        response.setIssuingOrg(doc.getIssuingOrg());
+        response.setNotes(doc.getNotes());
+        response.setCategoryId(doc.getNode() != null && doc.getNode().getParent() != null ? doc.getNode().getParent().getId() : null);
+        response.setCategoryName(doc.getNode() != null && doc.getNode().getParent() != null ? buildFolderPath(doc.getNode().getParent()) : null);
+        response.setResponsibleUserId(doc.getResponsibleUser() != null ? doc.getResponsibleUser().getId() : null);
+        response.setResponsibleFullName(doc.getResponsibleUser() != null ? doc.getResponsibleUser().getFullName() : null);
+        response.setCreatedByUsername(doc.getCreatedBy() != null ? doc.getCreatedBy().getUsername() : null);
+        response.setCreatedAt(doc.getCreatedAt());
+        response.setUpdatedByUsername(doc.getUpdatedBy() != null ? doc.getUpdatedBy().getUsername() : null);
+        response.setUpdatedAt(doc.getUpdatedAt());
+        response.setAlertDays(alertDays);
+        response.setDaysLeft(daysLeft);
+        response.setIsExpiring(isExpiring);
+        response.setIsCritical(isCritical);
+        response.setNextMilestone(nextMilestoneDto);
+        response.setSignUser(doc.getSignUser());
+        response.setEffectiveType(doc.getEffectiveType());
+        return response;
     }
 
 

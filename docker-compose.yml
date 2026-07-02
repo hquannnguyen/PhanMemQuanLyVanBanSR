@@ -11,6 +11,7 @@ services:
       POSTGRES_DB: ${DB_NAME:-dsems_db}
       POSTGRES_USER: ${DB_USERNAME:-dsems_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-dsems_pass}
+      TZ: Asia/Ho_Chi_Minh
     ports:
       - "5432:5432"
     volumes:
@@ -87,6 +88,7 @@ services:
       DB_PORT: 5432
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
+      TZ: Asia/Ho_Chi_Minh
       # Các biến MinIO đã được backend đọc từ .env thông qua env_file
     ports:
       - "8080:8080"

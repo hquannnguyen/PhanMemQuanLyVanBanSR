@@ -5,6 +5,8 @@ import lombok.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.dsems.enums.EvaluationConclusion;
+
 @Entity
 @Table(name = "evaluation_reports")
 @Getter

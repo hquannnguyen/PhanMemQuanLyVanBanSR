@@ -1,4 +1,4 @@
-package com.dsems.entity;
+package com.dsems.enums;
 
 public enum NotificationMilestone {
     M_30D("30D"),

@@ -1,6 +1,5 @@
 package com.dsems.controller;
 
-import com.dsems.annotation.AuditAction;
 import com.dsems.dto.*;
 import com.dsems.service.DocumentService;
 import com.dsems.service.FileStorageService;
@@ -15,9 +14,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import com.dsems.config.EndpointConfig;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 
 @RestController
@@ -38,7 +34,6 @@ public class DocumentController {
 
     @GetMapping("/export")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @AuditAction(action = "EXPORT_DOCUMENTS_EXCEL", entityType = "DOCUMENT")
     public ResponseEntity<byte[]> exportToExcel(DocumentFilter filter) {
         byte[] excelBytes = exportService.exportToExcel(filter);
         return ResponseEntity.ok()
@@ -48,7 +43,6 @@ public class DocumentController {
     }
 
     @GetMapping
-    @AuditAction(action = "VIEW_DOCUMENTS", entityType = "DOCUMENT")
     public ResponseEntity<ApiResponse<Page<DocumentResponse>>> getDocuments(
             DocumentFilter filter, Pageable pageable) {
         Page<DocumentResponse> page = documentService.getDocuments(filter, pageable);
@@ -56,7 +50,6 @@ public class DocumentController {
     }
 
     @GetMapping("/{id}")
-    @AuditAction(action = "GET_DOCUMENT", entityType = "DOCUMENT")
     public ResponseEntity<ApiResponse<DocumentResponse>> getById(@PathVariable Long id) {
         DocumentResponse response = documentService.getById(id);
         return ResponseEntity.ok(ApiResponse.success(response, "Lấy chi tiết văn bản thành công"));
@@ -64,7 +57,6 @@ public class DocumentController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @AuditAction(action = "CREATE_DOCUMENT", entityType = "DOCUMENT")
     public ResponseEntity<ApiResponse<DocumentResponse>> create(@Valid @RequestBody DocumentRequest request) {
         DocumentResponse response = documentService.create(request);
         return ResponseEntity.ok(ApiResponse.success(response, "Tạo văn bản thành công"));
@@ -72,7 +64,6 @@ public class DocumentController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @AuditAction(action = "UPDATE_DOCUMENT", entityType = "DOCUMENT")
     public ResponseEntity<ApiResponse<DocumentResponse>> update(
             @PathVariable Long id, @Valid @RequestBody DocumentRequest request) {
         DocumentResponse response = documentService.update(id, request);
@@ -81,17 +72,14 @@ public class DocumentController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @AuditAction(action = "DELETE_DOCUMENT", entityType = "DOCUMENT")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         documentService.softDelete(id);
         return ResponseEntity.ok(ApiResponse.success(null, "Xoá văn bản thành công"));
     }
 
     @PostMapping("/{id}/files")
-    @AuditAction(action = "UPLOAD_DOCUMENT_FILE", entityType = "DOCUMENT")
     public ResponseEntity<ApiResponse<DocumentFileResponse>> uploadFile(
             @PathVariable Long id, @RequestParam("file") MultipartFile file) {
-        // Có thể phân quyền thêm ở mức Service: chỉ ADMIN, MANAGER, hoặc responsible user của document
         DocumentFileResponse response = documentService.uploadDocumentFile(id, file);
         return ResponseEntity.ok(ApiResponse.success(response, "Tải lên tài liệu đính kèm thành công"));
     }
@@ -111,17 +99,14 @@ public class DocumentController {
 
     @PostMapping("/{id}/renew")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @AuditAction(action = "RENEW_DOCUMENT", entityType = "DOCUMENT")
     public ResponseEntity<ApiResponse<DocumentResponse>> renew(
             @PathVariable Long id, @Valid @RequestBody com.dsems.dto.DocumentRenewRequest request) {
         DocumentResponse response = documentService.renew(id, request);
         return ResponseEntity.ok(ApiResponse.success(response, "Gia hạn văn bản thành công"));
     }
 
-
     @DeleteMapping("/files/{fileId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @AuditAction(action = "DELETE_DOCUMENT_FILE", entityType = "DOCUMENT")
     public ResponseEntity<ApiResponse<Void>> deleteFile(@PathVariable Long fileId) {
         documentService.deleteDocumentFile(fileId);
         return ResponseEntity.ok(ApiResponse.success(null, "Xoá file đính kèm thành công"));

@@ -44,7 +44,17 @@ public class AuthController {
         String jwt = tokenProvider.generateToken(authentication);
         
         // Ghi nhận Audit Log
-        auditLogService.logAction(loginRequest.getUsername(), "LOGIN", "USER", null, null, null);
+        auditLogService.logAction(
+            loginRequest.getUsername(),
+            com.dsems.enums.AuditAction.LOGIN,
+            com.dsems.enums.AuditModule.USER,
+            null,
+            null,
+            null,
+            com.dsems.enums.AuditStatus.SUCCESS,
+            "Đăng nhập hệ thống",
+            null
+        );
 
         return ResponseEntity.ok(
                 ApiResponse.success(new TokenResponse(jwt), "Đăng nhập thành công")

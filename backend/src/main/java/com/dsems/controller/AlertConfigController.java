@@ -3,11 +3,11 @@ package com.dsems.controller;
 import com.dsems.dto.ApiResponse;
 import com.dsems.dto.AlertConfigDTO;
 import com.dsems.entity.AlertConfig;
-import com.dsems.entity.AlertConfigType;
-import com.dsems.entity.Category;
+import com.dsems.enums.AlertConfigType;
+import com.dsems.entity.Node;
 import com.dsems.entity.Document;
 import com.dsems.repository.AlertConfigRepository;
-import com.dsems.repository.CategoryRepository;
+import com.dsems.repository.NodeRepository;
 import com.dsems.repository.DocumentRepository;
 import com.dsems.config.EndpointConfig;
 import org.springframework.http.ResponseEntity;
@@ -21,14 +21,14 @@ import java.util.Optional;
 public class AlertConfigController {
 
     private final AlertConfigRepository alertConfigRepository;
-    private final CategoryRepository categoryRepository;
+    private final NodeRepository nodeRepository;
     private final DocumentRepository documentRepository;
 
     public AlertConfigController(AlertConfigRepository alertConfigRepository,
-                                 CategoryRepository categoryRepository,
+                                 NodeRepository nodeRepository,
                                  DocumentRepository documentRepository) {
         this.alertConfigRepository = alertConfigRepository;
-        this.categoryRepository = categoryRepository;
+        this.nodeRepository = nodeRepository;
         this.documentRepository = documentRepository;
     }
 
@@ -68,10 +68,10 @@ public class AlertConfigController {
 
     @GetMapping("/category/{categoryId}")
     public ResponseEntity<ApiResponse<AlertConfigDTO>> getCategoryConfig(@PathVariable Long categoryId) {
-        Category category = categoryRepository.findById(categoryId)
+        Node category = nodeRepository.findById(categoryId)
                 .orElseThrow(() -> new com.dsems.exception.NotFoundException("Không tìm thấy danh mục với ID: " + categoryId));
         
-        Optional<AlertConfig> customConfig = alertConfigRepository.findByCategoryId(categoryId);
+        Optional<AlertConfig> customConfig = alertConfigRepository.findByNodeId(categoryId);
         if (customConfig.isPresent()) {
             AlertConfigDTO dto = mapToDTO(customConfig.get());
             dto.setInherited(false);
@@ -96,12 +96,12 @@ public class AlertConfigController {
     @PostMapping("/category/{categoryId}")
     @org.springframework.cache.annotation.CacheEvict(value = {"globalAlertConfig", "categoryAlertConfig"}, allEntries = true)
     public ResponseEntity<ApiResponse<AlertConfigDTO>> saveCategoryConfig(@PathVariable Long categoryId, @RequestBody AlertConfigDTO dto) {
-        AlertConfig config = alertConfigRepository.findByCategoryId(categoryId)
+        AlertConfig config = alertConfigRepository.findByNodeId(categoryId)
                 .orElseGet(() -> {
-                    Category category = categoryRepository.findById(categoryId).orElseThrow();
+                    Node category = nodeRepository.findById(categoryId).orElseThrow();
                     return AlertConfig.builder()
                             .configType(AlertConfigType.CATEGORY)
-                            .category(category)
+                            .node(category)
                             .build();
                 });
 
@@ -120,7 +120,7 @@ public class AlertConfigController {
     @DeleteMapping("/category/{categoryId}")
     @org.springframework.cache.annotation.CacheEvict(value = {"globalAlertConfig", "categoryAlertConfig"}, allEntries = true)
     public ResponseEntity<ApiResponse<Void>> deleteCategoryConfig(@PathVariable Long categoryId) {
-        alertConfigRepository.findByCategoryId(categoryId).ifPresent(alertConfigRepository::delete);
+        alertConfigRepository.findByNodeId(categoryId).ifPresent(alertConfigRepository::delete);
         return ResponseEntity.ok(ApiResponse.success(null, "Reset cấu hình danh mục về kế thừa thành công"));
     }
 
@@ -180,10 +180,10 @@ public class AlertConfigController {
         return ResponseEntity.ok(ApiResponse.success(null, "Reset cấu hình văn bản về kế thừa thành công"));
     }
 
-    private AlertConfig getInheritedCategoryConfig(Category category) {
-        Category current = category;
+    private AlertConfig getInheritedCategoryConfig(Node category) {
+        Node current = category;
         while (current != null) {
-            Optional<AlertConfig> config = alertConfigRepository.findByCategoryId(current.getId());
+            Optional<AlertConfig> config = alertConfigRepository.findByNodeId(current.getId());
             if (config.isPresent()) {
                 return config.get();
             }
@@ -193,8 +193,8 @@ public class AlertConfigController {
     }
 
     private AlertConfig getInheritedDocumentConfig(Document doc) {
-        if (doc.getCategory() != null) {
-            AlertConfig catConfig = getInheritedCategoryConfig(doc.getCategory());
+        if (doc.getNode() != null && doc.getNode().getParent() != null) {
+            AlertConfig catConfig = getInheritedCategoryConfig(doc.getNode().getParent());
             if (catConfig != null) {
                 return catConfig;
             }
@@ -206,7 +206,7 @@ public class AlertConfigController {
         return AlertConfigDTO.builder()
                 .id(config.getId())
                 .configType(config.getConfigType())
-                .categoryId(config.getCategory() != null ? config.getCategory().getId() : null)
+                .categoryId(config.getNode() != null ? config.getNode().getId() : null)
                 .documentId(config.getDocument() != null ? config.getDocument().getId() : null)
                 .alertDays(config.getAlertDays())
                 .emailNotify(config.isEmailNotify())

@@ -1,5 +1,66 @@
 <template>
-  <div class="documents-container">
+  <div class="documents-layout">
+    <!-- Left panel: Folder Tree -->
+    <div class="directory-tree-pane">
+      <el-card class="sidebar-card">
+        <template #header>
+          <div class="sidebar-header">
+            <span class="sidebar-title">Thư mục</span>
+          </div>
+        </template>
+        
+        <div
+          class="all-docs-btn"
+          :class="{ 'is-active': !filters.categoryId }"
+          @click="handleSelectAll"
+        >
+          <el-icon class="all-icon"><Files /></el-icon>
+          <span>Tất cả tài liệu</span>
+        </div>
+
+        <el-input
+          v-model="treeFilterText"
+          placeholder="Tìm nhanh thư mục..."
+          clearable
+          size="small"
+          style="margin: 10px 0;"
+        />
+
+        <el-tree
+          ref="treeRef"
+          :data="categoryOptions"
+          node-key="id"
+          default-expand-all
+          :expand-on-click-node="false"
+          :props="cascaderProps"
+          :filter-node-method="filterNode"
+          class="custom-sidebar-tree"
+          highlight-current
+          @node-click="handleTreeClick"
+        >
+          <template #default="{ node }">
+            <span class="tree-node-item">
+              <el-icon class="folder-icon"><Folder /></el-icon>
+              <span class="node-label">{{ node.label }}</span>
+            </span>
+          </template>
+        </el-tree>
+      </el-card>
+    </div>
+
+    <!-- Right panel: main container -->
+    <div class="documents-main-pane">
+      <!-- Breadcrumb path -->
+      <div v-if="filters.categoryId" class="breadcrumb-card">
+        <el-breadcrumb separator="/">
+          <el-breadcrumb-item @click="handleSelectAll" style="cursor: pointer;">
+            Root
+          </el-breadcrumb-item>
+          <el-breadcrumb-item v-for="crumb in breadcrumbs" :key="crumb.id" @click="handleBreadcrumbClick(crumb)" style="cursor: pointer;">
+            {{ crumb.name }}
+          </el-breadcrumb-item>
+        </el-breadcrumb>
+      </div>
     <!-- Advanced Filter Bar -->
     <el-card class="filter-card">
       <el-form :inline="true" :model="filters" class="filter-form">
@@ -434,12 +495,13 @@
         </div>
       </template>
     </el-dialog>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import axios from '../api/axios'
 import { ElMessage } from 'element-plus'
@@ -447,6 +509,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import dayjs from 'dayjs'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 
 // Role checks
@@ -465,6 +528,67 @@ const cascaderProps = {
   children: 'children',
   emitPath: false,
   checkStrictly: true,
+}
+
+// Sidebar tree filtering & breadcrumbs
+const treeFilterText = ref('')
+const treeRef = ref<any>(null)
+
+watch(treeFilterText, (val) => {
+  treeRef.value?.filter(val)
+})
+
+watch(() => route.query.status, (newStatus) => {
+  filters.status = (newStatus as string) || ''
+  handleSearch()
+})
+
+const filterNode = (value: string, data: any) => {
+  if (!value) return true
+  return data.name.toLowerCase().includes(value.toLowerCase())
+}
+
+const breadcrumbs = computed(() => {
+  if (!filters.categoryId) return []
+  const path: any[] = []
+  const findPath = (nodes: any[], targetId: number, currentPath: any[]): boolean => {
+    for (const node of nodes) {
+      const newPath = [...currentPath, { id: node.id, name: node.name }]
+      if (node.id === targetId) {
+        path.push(...newPath)
+        return true
+      }
+      if (node.children && node.children.length > 0) {
+        if (findPath(node.children, targetId, newPath)) {
+          return true
+        }
+      }
+    }
+    return false
+  }
+  findPath(categoryOptions.value, filters.categoryId, [])
+  return path
+})
+
+const handleTreeClick = (data: any) => {
+  filters.categoryId = data.id
+  handleSearch()
+}
+
+const handleSelectAll = () => {
+  filters.categoryId = null
+  if (treeRef.value) {
+    treeRef.value.setCurrentKey(null)
+  }
+  handleSearch()
+}
+
+const handleBreadcrumbClick = (crumb: any) => {
+  filters.categoryId = crumb.id
+  if (treeRef.value) {
+    treeRef.value.setCurrentKey(crumb.id)
+  }
+  handleSearch()
 }
 
 // Table & Pagination
@@ -723,7 +847,7 @@ const checkDuplicateCode = async (_rule: any, value: any, callback: any) => {
 const formRules = reactive<FormRules>({
   code: [
     { required: true, message: 'Vui lòng nhập mã văn bản', trigger: 'blur' },
-    { pattern: /^[A-Za-z0-9_-]+$/, message: 'Mã văn bản chỉ chứa chữ cái, số, gạch ngang, gạch dưới', trigger: 'blur' },
+    { pattern: /^[A-Za-z0-9_\-\/\.\p{L}]+$/u, message: 'Mã văn bản chỉ chứa chữ cái, số, gạch ngang, gạch dưới, gạch chéo, dấu chấm', trigger: 'blur' },
     { validator: checkDuplicateCode, trigger: 'blur' }
   ],
   title: [
@@ -866,7 +990,7 @@ const openCreateDialog = () => {
   form.description = ''
   form.effectiveDate = ''
   form.expirationDate = ''
-  form.categoryId = null
+  form.categoryId = filters.categoryId
   form.responsibleUserId = null
   form.issuingOrg = ''
   form.signDate = ''
@@ -932,6 +1056,8 @@ const handleSubmit = async () => {
           issuingOrg: form.issuingOrg,
           issuedDate: form.signDate,
           alertDays: form.alertDays,
+          signUser: form.signUser,
+          effectiveType: form.effectiveType,
           
           attachmentFileName: uploadedFilesList.value[0]?.fileName || null,
           attachmentStoredName: uploadedFilesList.value[0]?.storedName || null,
@@ -1010,19 +1136,125 @@ const handleExport = async () => {
 onMounted(() => {
   fetchCategories()
   fetchActiveUsers()
+  
+  if (route.query.status) {
+    filters.status = route.query.status as string
+  }
+  
   fetchDocuments()
 })
 </script>
 
 <style scoped>
-.documents-container {
+.documents-layout {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  min-height: calc(100vh - 120px);
+}
+
+.directory-tree-pane {
+  width: 280px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 20px;
+}
+
+.documents-main-pane {
+  flex-grow: 1;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  overflow: hidden;
+}
+
+.sidebar-card {
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sidebar-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.all-docs-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #475569;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.all-docs-btn:hover {
+  background-color: #f1f5f9;
+  color: #1e293b;
+}
+
+.all-docs-btn.is-active {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+  font-weight: 600;
+}
+
+.all-icon {
+  font-size: 16px;
+}
+
+.custom-sidebar-tree {
+  margin-top: 5px;
+  --el-tree-node-hover-bg-color: #f8fafc;
+}
+
+.tree-node-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #334155;
+  width: 100%;
+}
+
+.folder-icon {
+  color: #f59e0b;
+  font-size: 16px;
+}
+
+.node-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.breadcrumb-card {
+  padding: 12px 20px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05);
 }
 
 .filter-card {
   padding: 8px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
 }
 
 .filter-form :deep(.el-form-item) {

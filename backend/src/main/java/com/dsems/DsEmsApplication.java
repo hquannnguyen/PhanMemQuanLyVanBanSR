@@ -18,6 +18,14 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @org.springframework.cache.annotation.EnableCaching
 public class DsEmsApplication {
 
+    @org.springframework.beans.factory.annotation.Value("${app.timezone:Asia/Ho_Chi_Minh}")
+    private String timezone;
+
+    @jakarta.annotation.PostConstruct
+    public void init() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(timezone));
+    }
+
     public static void main(String[] args) {
         SpringApplication.run(DsEmsApplication.class, args);
     }

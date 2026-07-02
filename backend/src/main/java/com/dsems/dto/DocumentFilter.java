@@ -1,7 +1,7 @@
 package com.dsems.dto;
 
-import com.dsems.entity.DocumentStatus;
-import com.dsems.entity.DocumentType;
+import com.dsems.enums.DocumentStatus;
+import com.dsems.enums.DocumentType;
 import lombok.Data;
 
 @Data

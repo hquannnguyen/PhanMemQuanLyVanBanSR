@@ -1,6 +1,6 @@
 package com.dsems.dto;
 
-import com.dsems.entity.DocumentType;
+import com.dsems.enums.DocumentType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -39,6 +39,9 @@ public class DocumentRequest {
     private Long responsibleUserId;
 
     private Integer alertDays;
+
+    private String signUser;
+    private String effectiveType;
 
     private String attachmentFileName;
     private String attachmentStoredName;

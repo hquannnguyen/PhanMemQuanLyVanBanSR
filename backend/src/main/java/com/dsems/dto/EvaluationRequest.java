@@ -1,6 +1,6 @@
 package com.dsems.dto;
 
-import com.dsems.entity.EvaluationConclusion;
+import com.dsems.enums.EvaluationConclusion;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import java.time.LocalDate;

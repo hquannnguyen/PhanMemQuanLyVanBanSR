@@ -1,12 +1,14 @@
 package com.dsems.entity;
 
+import com.dsems.enums.AlertConfigType;
+
 import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
 @Table(name = "alert_configs", uniqueConstraints = {
     @UniqueConstraint(columnNames = {"config_type"}),
-    @UniqueConstraint(columnNames = {"category_id"}),
+    @UniqueConstraint(columnNames = {"node_id"}),
     @UniqueConstraint(columnNames = {"document_id"})
 })
 @Getter
@@ -25,8 +27,8 @@ public class AlertConfig {
     private AlertConfigType configType;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id")
-    private Category category;
+    @JoinColumn(name = "node_id")
+    private Node node;
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "document_id")

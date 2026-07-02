@@ -96,9 +96,11 @@
                   @click="handleNotificationClick(item)"
                   class="notification-item"
                 >
-                  <div class="notification-content">
-                    <p class="notification-msg">{{ item.message }}</p>
-                    <span class="notification-time">{{ formatTime(item.sentAt) }}</span>
+                  <div class="notification-item-content-wrapper" style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 10px;">
+                    <div class="notification-content" style="flex-grow: 1;">
+                      <p class="notification-msg">{{ item.message }}</p>
+                      <span class="notification-time">{{ formatTime(item.sentAt) }}</span>
+                    </div>
                   </div>
                 </el-dropdown-item>
                 <div class="dropdown-footer" style="padding: 8px; text-align: center; border-top: 1px solid #e2e8f0;">

@@ -5,7 +5,7 @@
       <!-- KPI Widget Cards -->
       <el-row :gutter="20" class="kpi-row">
         <el-col :span="4">
-          <el-card class="kpi-card total-card" shadow="hover">
+          <el-card class="kpi-card total-card" shadow="hover" style="cursor: pointer;" @click="goToDocuments()">
             <div class="kpi-header">
               <span>Tổng số văn bản</span>
               <el-icon class="icon"><Files /></el-icon>
@@ -14,7 +14,7 @@
           </el-card>
         </el-col>
         <el-col :span="4">
-          <el-card class="kpi-card upcoming-card" shadow="hover">
+          <el-card class="kpi-card upcoming-card" shadow="hover" style="cursor: pointer;" @click="goToDocuments('UPCOMING')">
             <div class="kpi-header">
               <span>Chưa có hiệu lực</span>
               <el-icon class="icon"><Clock /></el-icon>
@@ -23,7 +23,7 @@
           </el-card>
         </el-col>
         <el-col :span="4">
-          <el-card class="kpi-card active-card" shadow="hover">
+          <el-card class="kpi-card active-card" shadow="hover" style="cursor: pointer;" @click="goToDocuments('ACTIVE')">
             <div class="kpi-header">
               <span>Đang hoạt động</span>
               <el-icon class="icon"><CircleCheck /></el-icon>
@@ -32,7 +32,7 @@
           </el-card>
         </el-col>
         <el-col :span="4">
-          <el-card class="kpi-card expiring-card" shadow="hover">
+          <el-card class="kpi-card expiring-card" shadow="hover" style="cursor: pointer;" @click="goToDocuments('EXPIRING')">
             <div class="kpi-header">
               <span>Sắp hết hạn</span>
               <el-icon class="icon"><Warning /></el-icon>
@@ -41,7 +41,7 @@
           </el-card>
         </el-col>
         <el-col :span="4">
-          <el-card class="kpi-card critical-card" shadow="hover">
+          <el-card class="kpi-card critical-card" shadow="hover" style="cursor: pointer;" @click="goToDocuments('CRITICAL')">
             <div class="kpi-header">
               <span>Cần xử lý gấp (&lt;24h)</span>
               <el-icon class="icon"><Timer /></el-icon>
@@ -50,7 +50,7 @@
           </el-card>
         </el-col>
         <el-col :span="4">
-          <el-card class="kpi-card expired-card" shadow="hover">
+          <el-card class="kpi-card expired-card" shadow="hover" style="cursor: pointer;" @click="goToDocuments('EXPIRED')">
             <div class="kpi-header">
               <span>Đã hết hạn</span>
               <el-icon class="icon"><CircleClose /></el-icon>
@@ -237,8 +237,12 @@ const formatDate = (dateStr: string) => {
   return dayjs(dateStr).format('DD/MM/YYYY')
 }
 
-const goToDocuments = () => {
-  router.push('/documents')
+const goToDocuments = (status?: string) => {
+  if (status) {
+    router.push({ path: '/documents', query: { status } })
+  } else {
+    router.push('/documents')
+  }
 }
 
 const viewDetail = (id: number) => {

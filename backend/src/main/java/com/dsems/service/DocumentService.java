@@ -5,7 +5,7 @@ import com.dsems.dto.DocumentFilter;
 import com.dsems.dto.DocumentRequest;
 import com.dsems.dto.DocumentResponse;
 import com.dsems.entity.Document;
-import com.dsems.entity.DocumentStatus;
+import com.dsems.enums.DocumentStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;

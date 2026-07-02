@@ -9,6 +9,8 @@ import com.dsems.service.NotificationService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.dsems.config.EndpointConfig;
+import com.dsems.enums.NotificationStatus;
+import com.dsems.enums.NotificationType;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,10 +21,19 @@ public class NotificationController {
 
     private final NotificationService notificationService;
     private final UserRepository userRepository;
+    private final com.dsems.service.SchedulerService schedulerService;
 
-    public NotificationController(NotificationService notificationService, UserRepository userRepository) {
+    public NotificationController(NotificationService notificationService, UserRepository userRepository, com.dsems.service.SchedulerService schedulerService) {
         this.notificationService = notificationService;
         this.userRepository = userRepository;
+        this.schedulerService = schedulerService;
+    }
+
+    @PostMapping("/trigger-scheduler")
+    public ResponseEntity<ApiResponse<Void>> triggerScheduler() {
+        schedulerService.updateAllDocumentStatuses();
+        schedulerService.checkExpiringDocuments();
+        return ResponseEntity.ok(ApiResponse.success(null, "Kích hoạt kiểm tra cảnh báo thành công"));
     }
 
     @GetMapping
@@ -44,7 +55,7 @@ public class NotificationController {
                         .milestone(n.getMilestone() != null ? n.getMilestone().getValue() : null)
                         .message(n.getMessage())
                         .status(n.getStatus().name())
-                        .isRead(n.getStatus() == com.dsems.entity.NotificationStatus.READ)
+                        .isRead(n.getStatus() == NotificationStatus.READ)
                         .sentAt(n.getSentAt())
                         .build())
                 .toList();

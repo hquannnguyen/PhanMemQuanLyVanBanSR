@@ -1,6 +1,5 @@
 package com.dsems.controller;
 
-import com.dsems.annotation.AuditAction;
 import com.dsems.dto.*;
 import com.dsems.service.UserService;
 import jakarta.validation.Valid;
@@ -24,7 +23,6 @@ public class UserController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    @AuditAction(action = "VIEW_USERS", entityType = "USER")
     public ResponseEntity<ApiResponse<Page<UserResponse>>> getAllUsers(Pageable pageable) {
         Page<UserResponse> users = userService.getAllUsers(pageable);
         return ResponseEntity.ok(ApiResponse.success(users, "Lấy danh sách người dùng thành công"));
@@ -32,7 +30,6 @@ public class UserController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    @AuditAction(action = "GET_USER", entityType = "USER")
     public ResponseEntity<ApiResponse<UserResponse>> getUserById(@PathVariable Long id) {
         UserResponse user = userService.getUserById(id);
         return ResponseEntity.ok(ApiResponse.success(user, "Lấy chi tiết người dùng thành công"));
@@ -40,7 +37,6 @@ public class UserController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    @AuditAction(action = "CREATE_USER", entityType = "USER")
     public ResponseEntity<ApiResponse<UserResponse>> createUser(@Valid @RequestBody CreateUserRequest request) {
         UserResponse user = userService.createUser(request);
         return ResponseEntity.ok(ApiResponse.success(user, "Tạo người dùng thành công"));
@@ -48,7 +44,6 @@ public class UserController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    @AuditAction(action = "UPDATE_USER", entityType = "USER")
     public ResponseEntity<ApiResponse<UserResponse>> updateUser(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
         UserResponse user = userService.updateUser(id, request);
         return ResponseEntity.ok(ApiResponse.success(user, "Cập nhật người dùng thành công"));
@@ -56,7 +51,6 @@ public class UserController {
 
     @PatchMapping("/{id}/toggle-status")
     @PreAuthorize("hasRole('ADMIN')")
-    @AuditAction(action = "TOGGLE_USER_STATUS", entityType = "USER")
     public ResponseEntity<ApiResponse<UserResponse>> toggleUserStatus(@PathVariable Long id) {
         UserResponse user = userService.toggleUserStatus(id);
         return ResponseEntity.ok(ApiResponse.success(user, "Thay đổi trạng thái người dùng thành công"));
@@ -64,14 +58,12 @@ public class UserController {
 
     @PatchMapping("/{id}/reset-password")
     @PreAuthorize("hasRole('ADMIN')")
-    @AuditAction(action = "RESET_PASSWORD", entityType = "USER")
     public ResponseEntity<ApiResponse<UserResponse>> resetPassword(@PathVariable Long id) {
         UserResponse user = userService.resetPassword(id);
         return ResponseEntity.ok(ApiResponse.success(user, "Mật khẩu đã được reset về mặc định: Reset@123456"));
     }
 
     @PutMapping("/profile")
-    @AuditAction(action = "UPDATE_PROFILE", entityType = "USER")
     public ResponseEntity<ApiResponse<UserResponse>> updateProfile(@Valid @RequestBody UserProfileRequest request) {
         String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
         UserResponse user = userService.updateProfile(currentUsername, request);
@@ -79,7 +71,6 @@ public class UserController {
     }
 
     @PutMapping("/change-password")
-    @AuditAction(action = "CHANGE_PASSWORD", entityType = "USER")
     public ResponseEntity<ApiResponse<Void>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
         String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
         userService.changePassword(currentUsername, request);
@@ -94,7 +85,6 @@ public class UserController {
     }
 
     @GetMapping("/active")
-    @AuditAction(action = "VIEW_ACTIVE_USERS", entityType = "USER")
     public ResponseEntity<ApiResponse<java.util.List<UserResponse>>> getActiveUsers() {
         java.util.List<UserResponse> users = userService.getActiveUsers();
         return ResponseEntity.ok(ApiResponse.success(users, "Lấy danh sách người dùng đang hoạt động thành công"));

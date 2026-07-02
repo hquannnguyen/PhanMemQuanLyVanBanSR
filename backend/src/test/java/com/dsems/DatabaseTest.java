@@ -25,7 +25,7 @@ public class DatabaseTest {
             System.out.println("ID: " + log.getId() +
                     ", User: " + username +
                     ", Action: " + log.getAction() +
-                    ", Entity: " + log.getEntityType() +
+                    ", Module: " + log.getModule() +
                     ", EntityId: " + log.getEntityId() +
                     ", Method: " + log.getRequestMethod() +
                     ", URI: " + log.getRequestUri());

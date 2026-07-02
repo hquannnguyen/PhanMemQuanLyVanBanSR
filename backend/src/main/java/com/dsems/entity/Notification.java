@@ -4,6 +4,10 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 
+import com.dsems.enums.NotificationMilestone;
+import com.dsems.enums.NotificationStatus;
+import com.dsems.enums.NotificationType;
+
 @Entity
 @Table(name = "notifications", uniqueConstraints = {
     @UniqueConstraint(columnNames = {"document_id", "user_id", "milestone"})

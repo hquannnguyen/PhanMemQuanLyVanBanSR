@@ -1,6 +1,6 @@
 package com.dsems.dto;
 
-import com.dsems.entity.NotificationType;
+import com.dsems.enums.NotificationType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

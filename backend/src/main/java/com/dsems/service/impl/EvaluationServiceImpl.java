@@ -18,6 +18,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import com.dsems.annotation.Audit;
+import com.dsems.enums.AuditAction;
+import com.dsems.enums.AuditModule;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -54,6 +57,7 @@ public class EvaluationServiceImpl implements EvaluationService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.CREATE, module = AuditModule.EVALUATION, description = "Tạo biên bản đánh giá")
     public EvaluationResponse create(EvaluationRequest request) {
         Document doc = documentRepository.findByIdAndIsDeletedFalse(request.getDocumentId())
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.DOCUMENT_NOT_FOUND, request.getDocumentId())));
@@ -83,6 +87,7 @@ public class EvaluationServiceImpl implements EvaluationService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.UPDATE, module = AuditModule.EVALUATION, description = "Cập nhật biên bản đánh giá")
     public EvaluationResponse update(Long id, EvaluationRequest request) {
         EvaluationReport report = evaluationReportRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.EVALUATION_NOT_FOUND, id)));
@@ -107,6 +112,7 @@ public class EvaluationServiceImpl implements EvaluationService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.DELETE, module = AuditModule.EVALUATION, description = "Xóa biên bản đánh giá")
     public void softDelete(Long id) {
         EvaluationReport report = evaluationReportRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.EVALUATION_NOT_FOUND, id)));
@@ -128,6 +134,7 @@ public class EvaluationServiceImpl implements EvaluationService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.UPLOAD, module = AuditModule.EVALUATION, description = "Tải lên tài liệu đính kèm biên bản đánh giá")
     public EvaluationFileResponse uploadEvaluationFile(Long reportId, MultipartFile file) {
         EvaluationReport report = evaluationReportRepository.findByIdAndIsDeletedFalse(reportId)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.EVALUATION_NOT_FOUND, reportId)));

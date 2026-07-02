@@ -15,6 +15,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.dsems.annotation.Audit;
+import com.dsems.enums.AuditAction;
+import com.dsems.enums.AuditModule;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -52,6 +55,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.CREATE, module = AuditModule.USER, description = "Tạo mới người dùng")
     public UserResponse createUser(CreateUserRequest request) {
         if (userRepository.existsByUsername(request.getUsername())) {
             throw new BusinessException(ExceptionMessages.USER_USERNAME_EXIST);
@@ -84,6 +88,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.UPDATE, module = AuditModule.USER, description = "Cập nhật thông tin người dùng")
     public UserResponse updateUser(Long id, UpdateUserRequest request) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_NOT_FOUND, id)));
@@ -112,6 +117,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.UPDATE, module = AuditModule.USER, description = "Thay đổi trạng thái kích hoạt của người dùng")
     public UserResponse toggleUserStatus(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_NOT_FOUND, id)));
@@ -123,6 +129,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.UPDATE, module = AuditModule.USER, description = "Cập nhật hồ sơ cá nhân")
     public UserResponse updateProfile(String username, UserProfileRequest request) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_USERNAME_NOT_FOUND, username)));
@@ -143,6 +150,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.UPDATE, module = AuditModule.USER, description = "Đổi mật khẩu người dùng")
     public void changePassword(String username, ChangePasswordRequest request) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_USERNAME_NOT_FOUND, username)));
@@ -158,6 +166,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    @Audit(action = AuditAction.UPDATE, module = AuditModule.USER, description = "Reset mật khẩu người dùng về mặc định")
     public UserResponse resetPassword(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.USER_NOT_FOUND, id)));

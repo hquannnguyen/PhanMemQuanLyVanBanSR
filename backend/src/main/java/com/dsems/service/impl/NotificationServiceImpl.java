@@ -1,6 +1,9 @@
 package com.dsems.service.impl;
 
 import com.dsems.entity.*;
+import com.dsems.enums.NotificationType;
+import com.dsems.enums.NotificationMilestone;
+import com.dsems.enums.NotificationStatus;
 import com.dsems.exception.ExceptionMessages;
 import com.dsems.exception.NotFoundException;
 import com.dsems.repository.NotificationRepository;
@@ -125,5 +128,25 @@ public class NotificationServiceImpl implements NotificationService {
             n.setReadAt(LocalDateTime.now());
         }
         notificationRepository.saveAll(unread);
+    }
+
+    @Override
+    @Transactional
+    public void deleteNotification(Long notificationId, Long userId) {
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new NotFoundException(String.format(ExceptionMessages.NOTIFICATION_NOT_FOUND, notificationId)));
+        
+        if (!notification.getUser().getId().equals(userId)) {
+            throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền xóa thông báo này");
+        }
+        
+        notificationRepository.delete(notification);
+    }
+
+    @Override
+    @Transactional
+    public void deleteAllNotifications(Long userId) {
+        List<Notification> userNotifications = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        notificationRepository.deleteAll(userNotifications);
     }
 }

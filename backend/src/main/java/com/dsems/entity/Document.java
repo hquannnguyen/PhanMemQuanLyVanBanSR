@@ -5,6 +5,9 @@ import lombok.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.dsems.enums.DocumentStatus;
+import com.dsems.enums.DocumentType;
+
 @Entity
 @Table(name = "documents")
 @Getter
@@ -15,8 +18,12 @@ import java.time.LocalDateTime;
 public class Document {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @MapsId
+    @JoinColumn(name = "id")
+    private Node node;
 
     @Column(nullable = false, length = 50, unique = true)
     private String code;
@@ -61,10 +68,6 @@ public class Document {
     private User deletedBy;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id", nullable = false)
-    private Category category;
-
-    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "responsible_user_id")
     private User responsibleUser;
 
@@ -83,4 +86,10 @@ public class Document {
     @Column(name = "updated_at", nullable = false)
     @Builder.Default
     private LocalDateTime updatedAt = LocalDateTime.now();
+
+    @Column(name = "sign_user", length = 255)
+    private String signUser;
+
+    @Column(name = "effective_type", length = 100)
+    private String effectiveType;
 }

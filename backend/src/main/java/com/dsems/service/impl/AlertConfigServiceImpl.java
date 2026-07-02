@@ -1,7 +1,7 @@
 package com.dsems.service.impl;
 
 import com.dsems.entity.AlertConfig;
-import com.dsems.entity.AlertConfigType;
+import com.dsems.enums.AlertConfigType;
 import com.dsems.entity.AlertMilestone;
 import com.dsems.entity.Document;
 import com.dsems.repository.AlertConfigRepository;
@@ -83,7 +83,7 @@ public class AlertConfigServiceImpl implements AlertConfigService {
     @Override
     @Cacheable(value = "categoryAlertConfig", key = "#categoryId")
     public AlertConfig getCategoryConfigCached(Long categoryId) {
-        return alertConfigRepository.findByCategoryId(categoryId).orElse(null);
+        return alertConfigRepository.findByNodeId(categoryId).orElse(null);
     }
 
     private AlertConfig getEffectiveConfig(Document doc) {
@@ -99,11 +99,15 @@ public class AlertConfigServiceImpl implements AlertConfigService {
             }
         }
 
-        // 2. Category config
-        if (doc.getCategory() != null && doc.getCategory().getId() != null) {
-            AlertConfig catConfig = self.getCategoryConfigCached(doc.getCategory().getId());
-            if (catConfig != null) {
-                return catConfig;
+        // 2. Folder Node parent config (recursively walks up the parent tree)
+        if (doc.getNode() != null && doc.getNode().getParent() != null) {
+            com.dsems.entity.Node parent = doc.getNode().getParent();
+            while (parent != null) {
+                AlertConfig parentConfig = self.getCategoryConfigCached(parent.getId());
+                if (parentConfig != null) {
+                    return parentConfig;
+                }
+                parent = parent.getParent();
             }
         }
 

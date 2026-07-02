@@ -1,4 +1,4 @@
-package com.dsems.entity;
+package com.dsems.enums;
 
 public enum NotificationStatus {
     PENDING,

@@ -2,9 +2,12 @@ package com.dsems.service.impl;
 
 import com.dsems.dto.DocumentFilter;
 import com.dsems.entity.Document;
+import com.dsems.entity.Node;
+import com.dsems.enums.NodeType;
 import com.dsems.exception.BusinessException;
 import com.dsems.exception.ExceptionMessages;
 import com.dsems.repository.DocumentRepository;
+import com.dsems.repository.NodeRepository;
 import com.dsems.service.ExportService;
 import jakarta.persistence.criteria.Predicate;
 import org.apache.poi.ss.usermodel.*;
@@ -21,9 +24,11 @@ import java.util.List;
 public class ExportServiceImpl implements ExportService {
 
     private final DocumentRepository documentRepository;
+    private final NodeRepository nodeRepository;
 
-    public ExportServiceImpl(DocumentRepository documentRepository) {
+    public ExportServiceImpl(DocumentRepository documentRepository, NodeRepository nodeRepository) {
         this.documentRepository = documentRepository;
+        this.nodeRepository = nodeRepository;
     }
 
     @Override
@@ -72,7 +77,7 @@ public class ExportServiceImpl implements ExportService {
                 row.createCell(7).setCellValue(doc.getStatus().name());
                 row.createCell(8).setCellValue(doc.getIssuingOrg() != null ? doc.getIssuingOrg() : "");
                 row.createCell(9).setCellValue(doc.getResponsibleUser() != null ? doc.getResponsibleUser().getFullName() : "Không có");
-                row.createCell(10).setCellValue(doc.getCategory() != null ? doc.getCategory().getName() : "");
+                row.createCell(10).setCellValue(doc.getNode() != null && doc.getNode().getParent() != null ? doc.getNode().getParent().getName() : "");
 
                 rowIdx++;
             }
@@ -104,7 +109,11 @@ public class ExportServiceImpl implements ExportService {
             }
 
             if (filter.getCategoryId() != null) {
-                predicates.add(cb.equal(root.get("category").get("id"), filter.getCategoryId()));
+                List<Long> folderIds = new ArrayList<>();
+                folderIds.add(filter.getCategoryId());
+                List<Node> allFolders = nodeRepository.findByType(NodeType.FOLDER);
+                collectDescendantFolderIds(filter.getCategoryId(), allFolders, folderIds);
+                predicates.add(root.get("node").get("parent").get("id").in(folderIds));
             }
 
             if (filter.getStatus() != null) {
@@ -117,5 +126,14 @@ public class ExportServiceImpl implements ExportService {
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    private void collectDescendantFolderIds(Long parentId, List<Node> allFolders, List<Long> result) {
+        for (Node folder : allFolders) {
+            if (folder.getParent() != null && folder.getParent().getId().equals(parentId)) {
+                result.add(folder.getId());
+                collectDescendantFolderIds(folder.getId(), allFolders, result);
+            }
+        }
     }
 }

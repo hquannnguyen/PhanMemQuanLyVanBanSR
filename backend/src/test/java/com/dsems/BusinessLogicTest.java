@@ -2,14 +2,17 @@ package com.dsems;
 
 import com.dsems.dto.*;
 import com.dsems.entity.*;
+import com.dsems.enums.*;
 import com.dsems.exception.BusinessException;
-import com.dsems.repository.CategoryRepository;
 import com.dsems.repository.DocumentRepository;
 import com.dsems.repository.UserRepository;
+import com.dsems.repository.NotificationRepository;
+import com.dsems.repository.AlertConfigRepository;
 import com.dsems.service.CategoryService;
 import com.dsems.service.DocumentService;
 import com.dsems.service.EvaluationService;
 import com.dsems.service.SchedulerService;
+import com.dsems.service.NotificationService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,14 +41,22 @@ public class BusinessLogicTest {
     @Autowired
     private SchedulerService schedulerService;
 
-    @Autowired
-    private CategoryRepository categoryRepository;
+
 
     @Autowired
     private DocumentRepository documentRepository;
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private NotificationRepository notificationRepository;
+
+    @Autowired
+    private NotificationService notificationService;
+
+    @Autowired
+    private AlertConfigRepository alertConfigRepository;
 
     private void authenticateAs(String username) {
         SecurityContextHolder.getContext().setAuthentication(
@@ -214,6 +225,103 @@ public class BusinessLogicTest {
         // 2. Chạy Scheduler kiểm tra cảnh báo
         schedulerService.checkExpiringDocuments();
         // Sẽ tạo thông báo trong hệ thống
+    }
+
+    @Test
+    public void testDocumentExpirationNotificationSystem() {
+        authenticateAs("admin");
+        CategoryRequest catReq = new CategoryRequest();
+        catReq.setName("Category For Expiration System");
+        CategoryResponse catRes = categoryService.create(catReq);
+
+        User staff = userRepository.findByUsername("staff").orElseThrow();
+
+        // 1. Tạo văn bản sắp hết hạn trong 15 ngày (chọn 14 ngày để hoursLeft rơi vào khoảng (336, 360])
+        DocumentRequest docReq1 = new DocumentRequest();
+        docReq1.setCode("EXP-MIL-001");
+        docReq1.setTitle("Văn bản test mốc cảnh báo");
+        docReq1.setDocumentType(DocumentType.VANBAN);
+        docReq1.setEffectiveDate(LocalDate.now().minusDays(10));
+        docReq1.setExpirationDate(LocalDate.now().plusDays(14)); 
+        docReq1.setCategoryId(catRes.getId());
+        docReq1.setResponsibleUserId(staff.getId());
+        docReq1.setAlertDays(30);
+
+        DocumentResponse docRes1 = documentService.create(docReq1);
+        Assertions.assertEquals(DocumentStatus.ACTIVE, docRes1.getStatus());
+
+        // Bật thông báo qua email cho cấu hình cảnh báo của văn bản này
+        AlertConfig config1 = alertConfigRepository.findByDocumentId(docRes1.getId()).orElseThrow();
+        config1.setEmailNotify(true);
+        config1.setInAppNotify(true);
+        alertConfigRepository.save(config1);
+
+        // Chạy Scheduler kiểm tra cảnh báo
+        schedulerService.checkExpiringDocuments();
+
+        // Kiểm tra xem đã tạo thông báo trong hệ thống chưa
+        List<Notification> staffNotifications = notificationService.getNotificationsForUser(staff.getId());
+        Assertions.assertFalse(staffNotifications.isEmpty(), "Danh sách thông báo của staff không được rỗng");
+        
+        Notification expiringNotif = staffNotifications.stream()
+                .filter(n -> n.getDocument().getId().equals(docRes1.getId()))
+                .findFirst()
+                .orElse(null);
+        
+        Assertions.assertNotNull(expiringNotif, "Phải có thông báo cho văn bản EXP-MIL-001");
+        Assertions.assertEquals(NotificationType.EXPIRING, expiringNotif.getType());
+        Assertions.assertEquals(NotificationMilestone.M_15D, expiringNotif.getMilestone());
+        Assertions.assertTrue(
+            expiringNotif.getStatus() == NotificationStatus.SENT || 
+            expiringNotif.getStatus() == NotificationStatus.FAILED ||
+            expiringNotif.getStatus() == NotificationStatus.PENDING,
+            "Trạng thái gửi thông báo không hợp lệ: " + expiringNotif.getStatus()
+        );
+
+        // 2. Test quá hạn văn bản (EXPIRED)
+        // Tạo văn bản hết hạn
+        DocumentRequest docReq2 = new DocumentRequest();
+        docReq2.setCode("EXP-DUE-001");
+        docReq2.setTitle("Văn bản test quá hạn");
+        docReq2.setDocumentType(DocumentType.VANBAN);
+        docReq2.setEffectiveDate(LocalDate.now().minusDays(10));
+        docReq2.setExpirationDate(LocalDate.now().plusDays(2)); // Còn hạn 2 ngày
+        docReq2.setCategoryId(catRes.getId());
+        docReq2.setResponsibleUserId(staff.getId());
+        docReq2.setAlertDays(30);
+
+        DocumentResponse docRes2 = documentService.create(docReq2);
+        Assertions.assertEquals(DocumentStatus.ACTIVE, docRes2.getStatus());
+
+        // Trực tiếp thay đổi ngày hết hạn về quá khứ và đặt trạng thái hoạt động để mô phỏng hết hạn qua đêm
+        Document doc2 = documentRepository.findById(docRes2.getId()).orElseThrow();
+        doc2.setExpirationDate(LocalDate.now().minusDays(1));
+        doc2.setStatus(DocumentStatus.ACTIVE);
+        documentRepository.saveAndFlush(doc2);
+
+        // Bật email notify cho doc2
+        AlertConfig config2 = alertConfigRepository.findByDocumentId(docRes2.getId()).orElseThrow();
+        config2.setEmailNotify(true);
+        config2.setInAppNotify(true);
+        alertConfigRepository.save(config2);
+
+        // Chạy Scheduler cập nhật trạng thái toàn bộ văn bản
+        schedulerService.updateAllDocumentStatuses();
+
+        // Kiểm tra xem trạng thái văn bản đã chuyển sang EXPIRED chưa
+        Document doc2Updated = documentRepository.findById(docRes2.getId()).orElseThrow();
+        Assertions.assertEquals(DocumentStatus.EXPIRED, doc2Updated.getStatus());
+
+        // Kiểm tra xem đã tạo thông báo đã hết hạn chưa
+        List<Notification> staffNotificationsAfter = notificationService.getNotificationsForUser(staff.getId());
+        Notification expiredNotif = staffNotificationsAfter.stream()
+                .filter(n -> n.getDocument().getId().equals(docRes2.getId()))
+                .findFirst()
+                .orElse(null);
+
+        Assertions.assertNotNull(expiredNotif, "Phải có thông báo cho văn bản hết hạn EXP-DUE-001");
+        Assertions.assertEquals(NotificationType.EXPIRED, expiredNotif.getType());
+        Assertions.assertEquals(NotificationMilestone.EXPIRED, expiredNotif.getMilestone());
     }
 }
 

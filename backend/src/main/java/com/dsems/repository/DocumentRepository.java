@@ -20,7 +20,7 @@ public interface DocumentRepository extends JpaRepository<Document, Long>, JpaSp
 
     List<Document> findByIsDeletedFalse();
 
-    @Query("SELECT COUNT(d) FROM Document d WHERE d.isDeleted = false AND d.category.id = :categoryId")
+    @Query("SELECT COUNT(d) FROM Document d WHERE d.isDeleted = false AND d.node.parent.id = :categoryId")
     long countByCategoryIdAndIsDeletedFalse(Long categoryId);
 
     @Query("SELECT DISTINCT d FROM Document d " +
