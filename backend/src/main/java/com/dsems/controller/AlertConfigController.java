@@ -193,14 +193,16 @@ public class AlertConfigController {
     }
 
     private AlertConfig getInheritedDocumentConfig(Document doc) {
-        if (doc.getNode() != null && doc.getNode().getParent() != null) {
-            AlertConfig catConfig = getInheritedCategoryConfig(doc.getNode().getParent());
-            if (catConfig != null) {
-                return catConfig;
-            }
+    if (doc.getNode() != null) {
+        AlertConfig catConfig = getInheritedCategoryConfig(doc.getNode());
+
+        if (catConfig != null) {
+            return catConfig;
         }
-        return alertConfigRepository.findByConfigType(AlertConfigType.GLOBAL).orElse(null);
     }
+
+    return alertConfigRepository.findByConfigType(AlertConfigType.GLOBAL).orElse(null);
+}
 
     private AlertConfigDTO mapToDTO(AlertConfig config) {
         return AlertConfigDTO.builder()

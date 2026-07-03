@@ -100,14 +100,14 @@ public class AlertConfigServiceImpl implements AlertConfigService {
         }
 
         // 2. Folder Node parent config (recursively walks up the parent tree)
-        if (doc.getNode() != null && doc.getNode().getParent() != null) {
-            com.dsems.entity.Node parent = doc.getNode().getParent();
-            while (parent != null) {
-                AlertConfig parentConfig = self.getCategoryConfigCached(parent.getId());
-                if (parentConfig != null) {
-                    return parentConfig;
+        if (doc.getNode() != null) {
+            com.dsems.entity.Node current = doc.getNode();
+            while (current != null) {
+                AlertConfig categoryConfig = self.getCategoryConfigCached(current.getId());
+                if (categoryConfig != null) {
+                    return categoryConfig;
                 }
-                parent = parent.getParent();
+                current = current.getParent();
             }
         }
 

@@ -75,36 +75,183 @@
 
         <div class="header-right">
           <!-- Notification Dropdown -->
-          <el-dropdown trigger="click" @visible-change="handleNotificationVisible">
+          <el-dropdown
+            ref="notificationDropdownRef"
+            trigger="click"
+            popper-class="notification-dropdown-popper"
+            @visible-change="handleNotificationVisible"
+          >
             <div class="notification-trigger">
-              <el-badge :value="unreadCount" :max="99" :hidden="unreadCount === 0" class="badge-item">
+              <el-badge
+                :value="unreadCount"
+                :max="99"
+                :hidden="unreadCount === 0"
+                class="badge-item"
+              >
                 <el-icon :size="20"><Bell /></el-icon>
               </el-badge>
             </div>
+
             <template #dropdown>
               <el-dropdown-menu class="notification-dropdown">
-                <div class="dropdown-header">
-                  <h4>Thông báo ({{ unreadCount }})</h4>
+                <div class="notification-panel-header">
+                  <div>
+                    <h4>Thông báo</h4>
+                    <p>{{ unreadCount }} thông báo chưa đọc</p>
+                  </div>
+
+                  <el-button
+                    link
+                    size="small"
+                    type="primary"
+                    @click.stop="openAllNotifications"
+                  >
+                    Xem tất cả
+                  </el-button>
                 </div>
+
                 <div v-if="notifications.length === 0" class="empty-notifications">
                   Không có thông báo mới
                 </div>
-                <el-dropdown-item
-                  v-for="item in notifications"
-                  :key="item.id"
-                  :class="{ 'unread': !item.isRead }"
-                  @click="handleNotificationClick(item)"
-                  class="notification-item"
-                >
-                  <div class="notification-item-content-wrapper" style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 10px;">
-                    <div class="notification-content" style="flex-grow: 1;">
-                      <p class="notification-msg">{{ item.message }}</p>
-                      <span class="notification-time">{{ formatTime(item.sentAt) }}</span>
+
+                <div v-else class="notification-list">
+                  <div
+                    v-if="notificationGroups.expired.length"
+                    class="notification-section"
+                  >
+                    <div class="notification-section-title danger">
+                      Văn bản đã hết hạn
                     </div>
+
+                    <el-dropdown-item
+                      v-for="item in notificationGroups.expired"
+                      :key="item.id"
+                      :class="{ unread: !item.isRead }"
+                      class="notification-item"
+                      @click="handleNotificationClick(item)"
+                    >
+                      <div class="notification-status-icon danger">!</div>
+
+                      <div class="notification-content">
+                        <div class="notification-main-line">
+                          {{ getNotificationTitle(item) }}
+                        </div>
+
+                        <div class="notification-meta-line">
+                          {{ getNotificationMeta(item) }}
+                        </div>
+
+                        <div
+                          v-if="getNotificationDeadlineLine(item)"
+                          class="notification-deadline-line"
+                        >
+                          <span class="deadline-label">Hạn:</span>
+                          <span>{{ getNotificationDeadlineLine(item) }}</span>
+                        </div>
+
+                        <div class="notification-time-line">
+                          {{ formatRelativeTime(item.sentAt || item.createdAt) }}
+                        </div>
+                      </div>
+
+                      <span v-if="!item.isRead" class="unread-dot"></span>
+                    </el-dropdown-item>
                   </div>
-                </el-dropdown-item>
-                <div class="dropdown-footer" style="padding: 8px; text-align: center; border-top: 1px solid #e2e8f0;">
-                  <el-button link size="small" style="width: 100%" @click="router.push('/notifications')">
+
+                  <div
+                    v-if="notificationGroups.expiring.length"
+                    class="notification-section"
+                  >
+                    <div class="notification-section-title warning">
+                      Văn bản sắp hết hạn
+                    </div>
+
+                    <el-dropdown-item
+                      v-for="item in notificationGroups.expiring"
+                      :key="item.id"
+                      :class="{ unread: !item.isRead }"
+                      class="notification-item"
+                      @click="handleNotificationClick(item)"
+                    >
+                      <div class="notification-status-icon warning">!</div>
+
+                      <div class="notification-content">
+                        <div class="notification-main-line">
+                          {{ getNotificationTitle(item) }}
+                        </div>
+
+                        <div class="notification-meta-line">
+                          {{ getNotificationMeta(item) }}
+                        </div>
+
+                        <div
+                          v-if="getNotificationDeadlineLine(item)"
+                          class="notification-deadline-line"
+                        >
+                          <span class="deadline-label">Hạn:</span>
+                          <span>{{ getNotificationDeadlineLine(item) }}</span>
+                        </div>
+
+                        <div class="notification-time-line">
+                          {{ formatRelativeTime(item.sentAt || item.createdAt) }}
+                        </div>
+                      </div>
+
+                      <span v-if="!item.isRead" class="unread-dot"></span>
+                    </el-dropdown-item>
+                  </div>
+
+                  <div
+                    v-if="notificationGroups.others.length"
+                    class="notification-section"
+                  >
+                    <div class="notification-section-title">
+                      Thông báo khác
+                    </div>
+
+                    <el-dropdown-item
+                      v-for="item in notificationGroups.others"
+                      :key="item.id"
+                      :class="{ unread: !item.isRead }"
+                      class="notification-item"
+                      @click="handleNotificationClick(item)"
+                    >
+                      <div class="notification-status-icon info">i</div>
+
+                      <div class="notification-content">
+                        <div class="notification-main-line">
+                          {{ getNotificationTitle(item) }}
+                        </div>
+
+                        <div class="notification-meta-line">
+                          {{ getNotificationMeta(item) }}
+                        </div>
+
+                        <div
+                          v-if="getNotificationDeadlineLine(item)"
+                          class="notification-deadline-line"
+                        >
+                          <span class="deadline-label">Hạn:</span>
+                          <span>{{ getNotificationDeadlineLine(item) }}</span>
+                        </div>
+
+                        <div class="notification-time-line">
+                          {{ formatRelativeTime(item.sentAt || item.createdAt) }}
+                        </div>
+                      </div>
+
+                      <span v-if="!item.isRead" class="unread-dot"></span>
+                    </el-dropdown-item>
+                  </div>
+                </div>
+
+                <div class="dropdown-footer">
+                  <el-button
+                    link
+                    size="small"
+                    style="width: 100%"
+                    @click="openAllNotifications"
+                  >
                     Xem tất cả thông báo
                   </el-button>
                 </div>
@@ -210,6 +357,7 @@ import dayjs from 'dayjs'
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const notificationDropdownRef = ref<any>(null)
 
 const isCollapse = ref(false)
 const notifications = ref<any[]>([])
@@ -250,8 +398,205 @@ const hasRole = (roles: string[]) => {
   return roles.some(role => authStore.roles.includes(role))
 }
 
-const formatTime = (time: string) => {
-  return dayjs(time).format('DD/MM/YYYY HH:mm')
+// const formatTime = (time: string) => {
+//   return dayjs(time).format('DD/MM/YYYY HH:mm')
+// }
+const formatDateTime = (date: string) => {
+  if (!date) return '-'
+  return dayjs(date).format('DD/MM/YYYY HH:mm')
+}
+const getNotificationText = (item: any) => {
+  return String(item.message || item.title || '')
+}
+
+const getNotificationKind = (item: any) => {
+  const type = String(item.type || '').toUpperCase()
+  const message = getNotificationText(item).toLowerCase()
+
+  if (
+    type.includes('EXPIRED') ||
+    type.includes('OVERDUE') ||
+    message.includes('đã hết hạn') ||
+    message.includes('quá hạn')
+  ) {
+    return 'expired'
+  }
+
+  if (
+    type.includes('EXPIRING') ||
+    type.includes('DEADLINE') ||
+    message.includes('sắp hết hạn') ||
+    message.includes('còn') ||
+    message.includes('hết hạn sau')
+  ) {
+    return 'expiring'
+  }
+
+  return 'other'
+}
+
+const notificationGroups = computed(() => {
+  const expired: any[] = []
+  const expiring: any[] = []
+  const others: any[] = []
+
+  notifications.value.forEach((item: any) => {
+    const kind = getNotificationKind(item)
+
+    if (kind === 'expired') {
+      expired.push(item)
+      return
+    }
+
+    if (kind === 'expiring') {
+      expiring.push(item)
+      return
+    }
+
+    others.push(item)
+  })
+
+  return {
+    expired,
+    expiring,
+    others,
+  }
+})
+
+const extractTitleFromMessage = (message: string) => {
+  if (!message) return ''
+
+  const quoted = message.match(/[“"]([^”"]+)[”"]/)
+  if (quoted?.[1]) return quoted[1]
+
+  const bracket = message.match(/\[([^\]]+)\]/)
+  if (bracket?.[1]) return bracket[1]
+
+  return ''
+}
+
+const getNotificationTitle = (item: any) => {
+  return (
+    item.documentTitle ||
+    item.title ||
+    item.document?.title ||
+    extractTitleFromMessage(item.message) ||
+    'Thông báo văn bản'
+  )
+}
+
+const getNotificationCode = (item: any) => {
+  return item.documentCode || item.code || item.document?.code || ''
+}
+
+const getNotificationExpirationDate = (item: any) => {
+  return (
+    item.expirationDate ||
+    item.documentExpirationDate ||
+    item.expiredAt ||
+    item.deadline ||
+    item.dueDate ||
+    item.document?.expirationDate ||
+    item.document?.expiredAt ||
+    item.document?.deadline ||
+    item.document?.dueDate ||
+    null
+  )
+}
+
+const getNotificationRemainingText = (item: any) => {
+  const expirationDate = getNotificationExpirationDate(item)
+
+  if (expirationDate) {
+    const now = dayjs()
+    const expiredAt = dayjs(expirationDate)
+    const diffMinutes = expiredAt.diff(now, 'minute')
+    const diffHours = expiredAt.diff(now, 'hour')
+    const diffDays = expiredAt.diff(now, 'day')
+
+    if (diffMinutes <= 0) return 'Đã hết hạn'
+    if (diffMinutes < 60) return `Còn ${diffMinutes} phút`
+    if (diffHours < 24) return `Còn ${diffHours} giờ`
+
+    return `Còn ${diffDays} ngày`
+  }
+
+  const message = getNotificationText(item).toLowerCase()
+
+  const minuteMatch = message.match(/(?:còn|trong|sau)\s+(\d+)\s*(phút|minute|minutes)/i)
+  if (minuteMatch?.[1]) return `Còn ${minuteMatch[1]} phút`
+
+  const hourMatch = message.match(/(?:còn|trong|sau)\s+(\d+)\s*(giờ|hour|hours)/i)
+  if (hourMatch?.[1]) return `Còn ${hourMatch[1]} giờ`
+
+  const dayMatch = message.match(/(?:còn|trong|sau)\s+(\d+)\s*(ngày|day|days)/i)
+  if (dayMatch?.[1]) return `Còn ${dayMatch[1]} ngày`
+
+  if (message.includes('đã hết hạn') || message.includes('quá hạn')) {
+    return 'Đã hết hạn'
+  }
+
+  return 'Sắp hết hạn'
+}
+
+const getNotificationDeadlineLine = (item: any) => {
+  const expirationDate = getNotificationExpirationDate(item)
+
+  if (expirationDate) {
+    return `${formatDateTime(expirationDate)} • ${getNotificationRemainingText(item)}`
+  }
+
+  const remainingText = getNotificationRemainingText(item)
+  if (remainingText && remainingText !== 'Sắp hết hạn') {
+    return remainingText
+  }
+
+  return ''
+}
+
+// const formatDate = (date: string) => {
+//   if (!date) return '-'
+//   return dayjs(date).format('DD/MM/YYYY')
+// }
+
+const getNotificationMeta = (item: any) => {
+  const code = getNotificationCode(item)
+  const kind = getNotificationKind(item)
+  const parts: string[] = []
+
+  if (code) {
+    parts.push(`Mã: ${code}`)
+  }
+
+  if (kind === 'expired') {
+    parts.push('Đã hết hạn')
+  } else if (kind === 'expiring') {
+    parts.push(getNotificationRemainingText(item))
+  }
+
+  if (parts.length > 0) {
+    return parts.join(' • ')
+  }
+
+  return getNotificationText(item)
+}
+
+const formatRelativeTime = (time: string) => {
+  if (!time) return ''
+
+  const now = dayjs()
+  const target = dayjs(time)
+
+  const diffMinutes = now.diff(target, 'minute')
+  const diffHours = now.diff(target, 'hour')
+  const diffDays = now.diff(target, 'day')
+
+  if (diffMinutes < 1) return 'Vừa xong'
+  if (diffMinutes < 60) return `${diffMinutes} phút trước`
+  if (diffHours < 24) return `${diffHours} giờ trước`
+  if (diffDays < 7) return `${diffDays} ngày trước`
+
+  return target.format('DD/MM/YYYY HH:mm')
 }
 
 // Fetch user notifications from API
@@ -270,7 +615,18 @@ const handleNotificationVisible = (visible: boolean) => {
   }
 }
 
+const closeNotificationDropdown = () => {
+  notificationDropdownRef.value?.handleClose?.()
+}
+
+const openAllNotifications = () => {
+  closeNotificationDropdown()
+  router.push('/notifications')
+}
+
 const handleNotificationClick = async (item: any) => {
+  closeNotificationDropdown()
+
   if (!item.isRead) {
     try {
       await axios.patch(`/api/v1/notifications/${item.id}/read`)
@@ -280,7 +636,14 @@ const handleNotificationClick = async (item: any) => {
       console.error(err)
     }
   }
-  router.push(`/documents/${item.documentId}`)
+
+  const documentId = item.documentId || item.document?.id
+  if (documentId) {
+    router.push(`/documents/${documentId}`)
+    return
+  }
+
+  router.push('/notifications')
 }
 
 // Change Password Dialog state & validation
@@ -462,54 +825,189 @@ onUnmounted(() => {
 }
 
 .notification-dropdown {
-  width: 320px;
-  max-height: 400px;
+  width: 440px;
+  max-height: 540px;
   overflow-y: auto;
+  padding: 0 !important;
 }
 
-.dropdown-header {
-  padding: 12px 16px;
+.notification-panel-header {
+  padding: 14px 16px 10px;
   border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  background: #ffffff;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
-.dropdown-header h4 {
+.notification-panel-header h4 {
   margin: 0;
-  color: #1e293b;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.notification-panel-header p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #64748b;
 }
 
 .empty-notifications {
-  padding: 24px;
+  padding: 28px 20px;
   text-align: center;
   color: #94a3b8;
   font-size: 14px;
 }
 
+.notification-list {
+  padding: 8px;
+}
+
+.notification-section {
+  margin-bottom: 8px;
+}
+
+.notification-section-title {
+  padding: 8px 6px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.notification-section-title.danger {
+  color: #dc2626;
+}
+
+.notification-section-title.warning {
+  color: #d97706;
+}
+
 .notification-item {
-  padding: 12px 16px !important;
-  border-bottom: 1px solid #f1f5f9;
+  position: relative;
+  padding: 10px 12px !important;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  border-bottom: none !important;
   white-space: normal;
+  display: flex !important;
+  align-items: flex-start;
+  gap: 10px;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.notification-item:hover {
+  background-color: #f8fafc !important;
 }
 
 .notification-item.unread {
-  background-color: #f8fafc;
+  background-color: #eff6ff !important;
+}
+
+.notification-item.unread:hover {
+  background-color: #dbeafe !important;
+}
+
+.notification-status-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+.notification-status-icon.danger {
+  color: #dc2626;
+  background-color: #fee2e2;
+}
+
+.notification-status-icon.warning {
+  color: #d97706;
+  background-color: #fef3c7;
+}
+
+.notification-status-icon.info {
+  color: #2563eb;
+  background-color: #dbeafe;
 }
 
 .notification-content {
+  min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
-.notification-msg {
+.notification-main-line {
+  color: #0f172a;
   font-size: 13px;
-  color: #334155;
-  line-height: 1.4;
-  margin: 0;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 14px;
 }
 
-.notification-time {
-  font-size: 11px;
+.notification-meta-line {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notification-deadline-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #475569;
+  font-size: 11.5px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deadline-label {
+  color: #64748b;
+  font-weight: 700;
+}
+
+.notification-time-line {
   color: #94a3b8;
+  font-size: 11px;
+}
+
+.unread-dot {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: #2563eb;
+}
+
+.dropdown-footer {
+  padding: 8px;
+  text-align: center;
+  border-top: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  position: sticky;
+  bottom: 0;
 }
 
 .user-trigger {

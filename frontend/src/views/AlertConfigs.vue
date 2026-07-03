@@ -332,12 +332,12 @@ const loadCategoryConfig = async () => {
 }
 
 const saveCategoryConfig = async () => {
-  if (!selectedCategoryId.value) return
+  if (!selectedCategoryId.value || categorySaving.value) return
+
   categorySaving.value = true
   try {
     await axios.post(`/api/v1/alert-configs/category/${selectedCategoryId.value}`, categoryForm)
-    ElMessage.success('Đã lưu cấu hình danh mục thành công')
-    loadCategoryConfig()
+    await loadCategoryConfig()
   } catch (err) {
     ElMessage.error('Lỗi khi lưu cấu hình danh mục')
   } finally {
