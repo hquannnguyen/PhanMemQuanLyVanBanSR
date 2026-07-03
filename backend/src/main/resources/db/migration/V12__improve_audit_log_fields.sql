@@ -48,8 +48,8 @@ ALTER TABLE audit_logs ALTER COLUMN action SET NOT NULL;
 ALTER TABLE audit_logs DROP COLUMN IF EXISTS entity_type;
 
 -- 6. Tạo các chỉ mục (indexes) phục vụ việc tìm kiếm nhanh
-CREATE INDEX idx_audit_logs_username ON audit_logs(username);
-CREATE INDEX idx_audit_logs_module ON audit_logs(module);
-CREATE INDEX idx_audit_logs_action ON audit_logs(action);
-CREATE INDEX idx_audit_logs_status ON audit_logs(status);
-CREATE INDEX idx_audit_logs_module_created_at ON audit_logs(module, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_username ON audit_logs(username);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_module ON audit_logs(module);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_status ON audit_logs(status);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_module_created_at ON audit_logs(module, created_at DESC);

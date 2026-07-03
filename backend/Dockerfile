@@ -21,6 +21,12 @@ RUN mvn clean package -DskipTests -B
 # ── Stage 2: Runtime ─────────────────────────────────────────────────────────
 FROM eclipse-temurin:17-jre-alpine
 
+# Install Tesseract OCR and languages (eng, vie)
+RUN apk add --no-cache \
+    tesseract-ocr \
+    tesseract-ocr-data-eng \
+    tesseract-ocr-data-vie
+
 # Security: không chạy với root
 RUN addgroup -S dsems && adduser -S dsems -G dsems
 

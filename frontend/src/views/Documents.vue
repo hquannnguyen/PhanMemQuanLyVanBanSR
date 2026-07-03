@@ -652,6 +652,35 @@ const pdfPreviewUrl = ref('')
 const uploadedFilesList = ref<any[]>([])
 const createUploadRef = ref<any>(null)
 
+const applyAutoFillSuggestions = (data: any) => {
+  if (!data) return
+
+  const getValue = (field: any) => {
+    if (!field) return null
+    if (typeof field === 'object' && 'value' in field) return field.value
+    return field
+  }
+
+  const setIfHasValue = (formKey: keyof typeof form, suggestionField: any, suggestedKey: keyof typeof isSuggested) => {
+    const value = getValue(suggestionField)
+    if (value === null || value === undefined || value === '') return
+
+    ;(form as any)[formKey] = value
+    ;(isSuggested as any)[suggestedKey] = true
+  }
+
+  setIfHasValue('code', data.code, 'code')
+  setIfHasValue('title', data.title, 'title')
+  setIfHasValue('signDate', data.signDate || data.issuedDate, 'signDate')
+  setIfHasValue('effectiveDate', data.effectiveDate, 'effectiveDate')
+  setIfHasValue('expirationDate', data.expirationDate, 'expirationDate')
+  setIfHasValue('issuingOrg', data.issuingOrg, 'issuingOrg')
+  setIfHasValue('signUser', data.signUser, 'signUser')
+  setIfHasValue('effectiveType', data.effectiveType, 'effectiveType')
+  setIfHasValue('documentType', data.documentType, 'documentType')
+  setIfHasValue('description', data.description || data.notes, 'description')
+}
+
 // Preview variables for uploading files list
 const previewUploadDialogVisible = ref(false)
 const previewUploadFileUrl = ref('')
@@ -675,6 +704,8 @@ const handlePreviewUploadedFile = (file: any) => {
     ElMessage.info('Không hỗ trợ xem trước định dạng này.')
   }
 }
+
+
 
 const handleAutoFillUpload = async (options: any) => {
   const file = options.file
@@ -711,73 +742,9 @@ const handleAutoFillUpload = async (options: any) => {
       uid: file.uid
     })
 
-    // Code suggestion: prioritize code from text over code from filename
-    if (data.suggestedCodeFromText) {
-      form.code = data.suggestedCodeFromText
-      isSuggested.code = true
-    } else if (data.code) {
-      form.code = data.code
-      isSuggested.code = true
-    }
+    applyAutoFillSuggestions(data)
 
-    if (data.title) {
-      form.title = data.title
-      isSuggested.title = true
-    }
-
-    // Sign/Issued Date suggestion: prioritize sign date from text
-    if (data.suggestedSignDate) {
-      form.signDate = data.suggestedSignDate
-      isSuggested.signDate = true
-    } else if (data.issuedDate) {
-      form.signDate = data.issuedDate
-      isSuggested.signDate = true
-    }
-
-    if (data.effectiveDate) {
-      form.effectiveDate = data.effectiveDate
-      isSuggested.effectiveDate = true
-    } else if (data.suggestedSignDate) {
-      form.effectiveDate = data.suggestedSignDate
-      isSuggested.effectiveDate = true
-    }
-
-    // Expiry Date suggestion: prioritize expiry date from text
-    if (data.suggestedExpiryDate) {
-      form.expirationDate = data.suggestedExpiryDate
-      isSuggested.expirationDate = true
-    } else if (data.expirationDate) {
-      form.expirationDate = data.expirationDate
-      isSuggested.expirationDate = true
-    }
-
-    // Issuing Org suggestion: prioritize issuing org from text
-    if (data.suggestedIssuingOrg) {
-      form.issuingOrg = data.suggestedIssuingOrg
-      isSuggested.issuingOrg = true
-    } else if (data.issuingOrg) {
-      form.issuingOrg = data.issuingOrg
-      isSuggested.issuingOrg = true
-    }
-
-    if (data.signUser) {
-      form.signUser = data.signUser
-      isSuggested.signUser = true
-    }
-    if (data.effectiveType) {
-      form.effectiveType = data.effectiveType
-      isSuggested.effectiveType = true
-    }
-    if (data.notes) {
-      form.description = data.notes
-      isSuggested.description = true
-    }
-    if (data.documentType) {
-      form.documentType = data.documentType
-      isSuggested.documentType = true
-    }
-
-    ElMessage.success(`Tải lên và trích xuất gợi ý cho tệp ${file.name} thành công!`)
+    ElMessage.success(`Tải lên và tự động điền thông tin từ tệp ${file.name} thành công!`)
   } catch (err: any) {
     ElMessage.error(err.response?.data?.message || 'Trích xuất metadata thất bại')
     console.error(err)
@@ -1014,8 +981,10 @@ const openCreateDialog = () => {
   if (createUploadRef.value) {
     createUploadRef.value.clearFiles()
   }
-  
   dialogVisible.value = true
+
+
+
 }
 
 const openEditDialog = (row: any) => {
