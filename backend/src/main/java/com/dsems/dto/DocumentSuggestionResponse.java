@@ -21,7 +21,7 @@ public class DocumentSuggestionResponse {
     private SuggestionField<String> effectiveType;
     private SuggestionField<String> documentType;
     private SuggestionField<String> detectedDocumentKind;
-
+    private SuggestionField<String> description;
     // File details to be used when creating the document
     private boolean isImage;
     private String fileName;

@@ -678,7 +678,7 @@ const applyAutoFillSuggestions = (data: any) => {
   setIfHasValue('signUser', data.signUser, 'signUser')
   setIfHasValue('effectiveType', data.effectiveType, 'effectiveType')
   setIfHasValue('documentType', data.documentType, 'documentType')
-  setIfHasValue('description', data.description || data.notes, 'description')
+  setIfHasValue('description', data.description || data.shortDescription || data.summary || data.suggestedDescription || data.notes || data.suggestedNotes, 'description')
 }
 
 // Preview variables for uploading files list

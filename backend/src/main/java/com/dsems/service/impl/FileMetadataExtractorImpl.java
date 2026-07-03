@@ -40,11 +40,11 @@ public class FileMetadataExtractorImpl implements FileMetadataExtractor {
             isImage = true;
         }
 
-        // Reset thread-local OCR flag
         OcrTextExtractor.OCR_THREAD_LOCAL.set(false);
 
         String extractedText = "";
         FileTextExtractor selectedExtractor = null;
+
         for (FileTextExtractor extractor : textExtractors) {
             if (extractor.supports(ext, contentType)) {
                 selectedExtractor = extractor;
@@ -53,43 +53,66 @@ public class FileMetadataExtractorImpl implements FileMetadataExtractor {
         }
 
         if (selectedExtractor != null) {
-            log.info("Metadata Extraction: Sử dụng text extractor: {}", selectedExtractor.getClass().getSimpleName());
+            log.info(
+                    "Metadata Extraction: Sử dụng text extractor: {}",
+                    selectedExtractor.getClass().getSimpleName()
+            );
+
             try {
                 extractedText = selectedExtractor.extractText(file);
             } catch (Exception e) {
                 log.error("Metadata Extraction: Lỗi khi trích xuất text", e);
             }
         } else {
-            log.warn("Metadata Extraction: Không tìm thấy extractor phù hợp cho file: {}", originalFilename);
+            log.warn(
+                    "Metadata Extraction: Không tìm thấy extractor phù hợp cho file: {}",
+                    originalFilename
+            );
         }
 
-        // Read thread-local OCR flag
         boolean ocrUsed = OcrTextExtractor.OCR_THREAD_LOCAL.get();
         OcrTextExtractor.OCR_THREAD_LOCAL.remove();
 
         int textLength = extractedText != null ? extractedText.trim().length() : 0;
-        log.info("Metadata Extraction: Trích xuất thành công {} ký tự. OCR được dùng: {}", textLength, ocrUsed);
 
-        // Build suggestion response using builder
-        DocumentSuggestionResponse.DocumentSuggestionResponseBuilder builder = DocumentSuggestionResponse.builder()
-                .fileName(originalFilename)
-                .storedName(storedName)
-                .fileSize(size)
-                .mimeType(contentType)
-                .isImage(isImage)
-                .ocrUsed(ocrUsed)
-                .extractedTextLength(textLength);
+        log.info(
+                "Metadata Extraction: Trích xuất thành công {} ký tự. OCR được dùng: {}",
+                textLength,
+                ocrUsed
+        );
 
-        // Execute all metadata parsers in their annotated @Order
+        DocumentSuggestionResponse.DocumentSuggestionResponseBuilder builder =
+                DocumentSuggestionResponse.builder()
+                        .fileName(originalFilename)
+                        .storedName(storedName)
+                        .fileSize(size)
+                        .mimeType(contentType)
+                        .isImage(isImage)
+                        .ocrUsed(ocrUsed)
+                        .extractedTextLength(textLength)
+                        .extractorName(
+                                selectedExtractor != null
+                                        ? selectedExtractor.getClass().getSimpleName()
+                                        : null
+                        );
+
         for (DocumentMetadataParser parser : metadataParsers) {
-            log.info("Metadata Extraction: Thực thi parser: {}", parser.getClass().getSimpleName());
+            log.info(
+                    "Metadata Extraction: Thực thi parser: {}",
+                    parser.getClass().getSimpleName()
+            );
+
             try {
                 parser.parse(extractedText, builder, originalFilename);
             } catch (Exception e) {
-                log.error("Metadata Extraction: Lỗi khi chạy parser {}", parser.getClass().getSimpleName(), e);
+                log.error(
+                        "Metadata Extraction: Lỗi khi chạy parser {}",
+                        parser.getClass().getSimpleName(),
+                        e
+                );
             }
         }
 
         return builder.build();
-      }
+    }
 }

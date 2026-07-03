@@ -16,8 +16,23 @@ import java.util.regex.Pattern;
 @Slf4j
 public class IssuingOrgParser implements DocumentMetadataParser {
 
-    private static final Pattern ORG_FALLBACK_PATTERN = Pattern.compile(
-            "(?i)(?:Cơ quan ban hành|Đơn vị ban hành|Đơn vị|ỦY BAN NHÂN DÂN|SỞ|PHÒNG)[:\\s]+([a-zA-Z0-9_\\-\\s\\p{L}]+)"
+    /**
+     * Ưu tiên bắt các dòng có nhãn rõ ràng:
+     * Cơ quan ban hành: ...
+     * Đơn vị ban hành: ...
+     * Đơn vị: ...
+     *
+     * [^\r\n]+ để tránh regex ăn sang dòng tiếp theo.
+     */
+    private static final Pattern ORG_LABEL_PATTERN = Pattern.compile(
+            "(?im)^\\s*(?:Cơ quan ban hành|Đơn vị ban hành|Đơn vị)\\s*[:：]\\s*([^\\r\\n]+)\\s*$"
+    );
+
+    /**
+     * Fallback bắt các dòng tổ chức độc lập trong toàn văn.
+     */
+    private static final Pattern ORG_KEYWORD_PATTERN = Pattern.compile(
+            "(?im)^\\s*((?:ỦY BAN NHÂN DÂN|UBND|SỞ|PHÒNG|BỘ|CÔNG TY|TẬP ĐOÀN|TRƯỜNG|NGÂN HÀNG)[^\\r\\n]{3,120})\\s*$"
     );
 
     @Override
@@ -27,55 +42,51 @@ public class IssuingOrgParser implements DocumentMetadataParser {
         String source = "NOT_FOUND";
 
         if (text != null && !text.trim().isEmpty()) {
-            String[] lines = text.split("\\r?\\n");
-            
-            // 1. Layout-based: check first 15 lines
-            int maxLines = Math.min(lines.length, 15);
-            for (int i = 0; i < maxLines; i++) {
-                String cleanLine = lines[i].trim();
-                String lowerLine = cleanLine.toLowerCase();
+            // 1. Ưu tiên dòng có nhãn rõ ràng: Cơ quan ban hành / Đơn vị ban hành
+            Matcher labelMatcher = ORG_LABEL_PATTERN.matcher(text);
+            if (labelMatcher.find()) {
+                String captured = normalizeOrg(labelMatcher.group(1));
 
-                // Skip national motto or page noise
-                if (lowerLine.contains("cộng hòa") || 
-                    lowerLine.contains("độc lập") || 
-                    lowerLine.contains("tự do") || 
-                    lowerLine.contains("hạnh phúc") || 
-                    lowerLine.contains("---") ||
-                    cleanLine.contains("...") ||
-                    cleanLine.length() <= 5 || 
-                    cleanLine.length() >= 120) {
-                    continue;
-                }
-
-                // Check for organization keywords
-                if (lowerLine.contains("công ty cổ phần") || 
-                    lowerLine.contains("công ty tnhh") ||
-                    lowerLine.contains("tập đoàn") || 
-                    lowerLine.contains("ủy ban nhân dân") ||
-                    lowerLine.contains("bộ giáo dục") || 
-                    lowerLine.contains("trường đại học") ||
-                    lowerLine.startsWith("bộ ") || 
-                    lowerLine.startsWith("sở ") || 
-                    lowerLine.startsWith("phòng ") ||
-                    lowerLine.contains("ngân hàng") || 
-                    lowerLine.contains("công ty cp")) {
-                    
-                    org = cleanLine;
+                if (isValidOrg(captured)) {
+                    org = captured;
                     confidence = Confidence.HIGH;
                     source = "TEXT";
-                    break;
                 }
             }
 
-            // 2. Fallback: regex search
+            // 2. Nếu chưa có, quét layout 15 dòng đầu
             if (org == null) {
-                Matcher matcher = ORG_FALLBACK_PATTERN.matcher(text);
-                if (matcher.find()) {
-                    String captured = matcher.group(1).trim();
-                    if (captured.length() > 5 && captured.length() < 120) {
+                String[] lines = text.split("\\r?\\n");
+                int maxLines = Math.min(lines.length, 15);
+
+                for (int i = 0; i < maxLines; i++) {
+                    String cleanLine = normalizeOrg(lines[i]);
+                    String lowerLine = cleanLine.toLowerCase();
+
+                    if (shouldSkipOrgLine(cleanLine)) {
+                        continue;
+                    }
+
+                    if (isOrganizationLine(lowerLine)) {
+                        org = cleanLine;
+                        confidence = Confidence.HIGH;
+                        source = "TEXT";
+                        break;
+                    }
+                }
+            }
+
+            // 3. Fallback: tìm dòng tổ chức trong toàn văn
+            if (org == null) {
+                Matcher keywordMatcher = ORG_KEYWORD_PATTERN.matcher(text);
+                while (keywordMatcher.find()) {
+                    String captured = normalizeOrg(keywordMatcher.group(1));
+
+                    if (isValidOrg(captured) && !shouldSkipOrgLine(captured)) {
                         org = captured;
                         confidence = Confidence.MEDIUM;
                         source = "TEXT";
+                        break;
                     }
                 }
             }
@@ -86,5 +97,59 @@ public class IssuingOrgParser implements DocumentMetadataParser {
         } else {
             builder.issuingOrg(new SuggestionField<>(org, confidence, source));
         }
+    }
+
+    private boolean isOrganizationLine(String lowerLine) {
+        return lowerLine.contains("công ty cổ phần")
+                || lowerLine.contains("công ty tnhh")
+                || lowerLine.contains("công ty cp")
+                || lowerLine.contains("tập đoàn")
+                || lowerLine.contains("ủy ban nhân dân")
+                || lowerLine.startsWith("ubnd")
+                || lowerLine.startsWith("bộ ")
+                || lowerLine.contains("bộ giáo dục")
+                || lowerLine.startsWith("sở ")
+                || lowerLine.startsWith("phòng ")
+                || lowerLine.contains("ngân hàng")
+                || lowerLine.contains("trường đại học")
+                || lowerLine.startsWith("trường ");
+    }
+
+    private boolean shouldSkipOrgLine(String line) {
+        if (line == null || line.isBlank()) {
+            return true;
+        }
+
+        String lower = line.toLowerCase();
+
+        return lower.contains("cộng hòa")
+                || lower.contains("độc lập")
+                || lower.contains("tự do")
+                || lower.contains("hạnh phúc")
+                || lower.contains("quốc hiệu")
+                || lower.contains("tiêu ngữ")
+                || line.contains("---")
+                || line.contains("...")
+                || line.length() <= 5
+                || line.length() >= 120;
+    }
+
+    private boolean isValidOrg(String value) {
+        return value != null
+                && !value.isBlank()
+                && value.length() > 5
+                && value.length() < 120;
+    }
+
+    private String normalizeOrg(String value) {
+        if (value == null) {
+            return "";
+        }
+
+        return value
+                .replaceAll("\\s+", " ")
+                .replaceAll("^[\\-–—:：\\s]+", "")
+                .replaceAll("[\\.;,\\s]+$", "")
+                .trim();
     }
 }
